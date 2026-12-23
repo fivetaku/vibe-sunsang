@@ -1,7 +1,7 @@
 {
   "name": "vibe-sunsang",
-  "version": "2.5.0",
-  "description": "AI mentor agent for vibe coders - analyzes Claude Code conversations with 6-axis skill evaluation (DECOMP/VERIFY/ORCH/FAIL/CTX/META), 7-level system (L1~L7, 0.5 increments), 4 workspace types (Builder/Explorer/Designer/Operator), and longitudinal growth tracking.",
+  "version": "3.0.0",
+  "description": "AI mentor for people who do not code - reads your Claude Code and Codex conversations, shows which of 5 usage levels you are at (ask, review and fix, hand over the check, hand over the whole job, let it run on its own), and suggests the simplest Claude Code feature that fits your next task.",
   "author": {
     "name": "chulrolee"
   },

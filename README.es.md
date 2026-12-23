@@ -10,7 +10,7 @@
 
 vibe-sunsang recopila, convierte y analiza automáticamente cada conversación que tienes con Claude Code, para que con el tiempo te conviertas en un colaborador de IA más eficaz.
 
-[Inicio rápido](#inicio-rápido) • [¿Por qué vibe-sunsang?](#por-qué-vibe-sunsang) • [Cómo funciona](#cómo-funciona) • [Modos](#modos) • [Sistema de niveles](#sistema-de-niveles) • [Requisitos](#requisitos)
+[Inicio rápido](#inicio-rápido) • [¿Por qué vibe-sunsang?](#por-qué-vibe-sunsang) • [Cómo funciona](#cómo-funciona) • [Modos](#modos) • [Niveles de uso](#niveles-de-uso) • [Requisitos](#requisitos)
 
 ---
 
@@ -48,7 +48,7 @@ El onboarding hará lo siguiente:
 /vibe-sunsang 변환      ← convert this week's conversations
 /vibe-sunsang 멘토링    ← get coaching on your AI usage patterns
 /vibe-sunsang 성장      ← generate a growth report
-/vibe-sunsang 지식      ← explore the level system and concepts
+/vibe-sunsang 지식      ← explore the usage levels and concepts
 ```
 
 ---
@@ -56,9 +56,11 @@ El onboarding hará lo siguiente:
 ## ¿Por qué vibe-sunsang?
 
 - **Tus conversaciones ya contienen los datos** —Claude Code guarda cada sesión como JSONL. vibe-sunsang lee esos archivos, así que no hay que registrar nada nuevo
-- **No solo "qué construí", sino "cómo lo construí"** —el análisis se centra en la calidad de tus peticiones, tus hábitos de recuperación ante errores y tu pensamiento estratégico, no solo en el volumen de resultados
-- **Consciente del tipo de espacio de trabajo** —el sistema de niveles se adapta a lo que realmente haces (programar, investigar, planificar o automatizar)
-- **Seis dimensiones, no una sola puntuación** —DECOMP, VERIFY, ORCH, FAIL, CTX y META se miden de forma independiente, para que sepas exactamente qué habilidad desarrollar a continuación
+- **No solo "qué construí", sino "cómo lo construí"** —no mira cuánto produces, sino cómo trabajas con Claude y qué le delegas
+- **Cinco niveles según lo que delegas** —desde pedir una vez y quedarte con lo que salga hasta dejar que el trabajo repetitivo funcione solo. No hay puntuación total ni clasificación
+- **Un nivel más alto no siempre es la respuesta correcta** —pedir de forma sencilla algo sencillo es hacerlo bien. Si usaste un método pesado para una tarea pequeña, te propone uno más simple
+- **Al día con Claude Code** —el coaching refleja la forma de trabajar que Claude Code recomienda ahora, y cada informe de crecimiento comprueba si hay novedades
+- **Consciente del tipo de espacio de trabajo** —los niveles son iguales para todos. Lo que haces (programar, investigar, planificar o automatizar) solo decide qué antipatrones y conceptos se explican
 - **Seguimiento longitudinal** —cada informe de crecimiento actualiza `TIMELINE.md`, así ves tu progreso a lo largo de meses, no solo de una sesión
 - **Apto para no desarrolladores** —coaching en lenguaje llano con analogías, sin muros de jerga técnica
 
@@ -73,14 +75,15 @@ Claude Code conversation logs (~/.claude/projects/)
                     v
      Readable Markdown files (~/vibe-sunsang/conversations/)
                     |
-                    | 6-axis analysis
-                    | (DECOMP / VERIFY / ORCH / FAIL / CTX / META)
+                    | group conversations into pieces of work,
+                    | find what you handed over in your own words
                     v
      Mentoring session  ←→  Growth report  ←→  Concept learning
                     |
-                    | Fit Score  ×  workspace-type weights
+                    | a script checks the quotes are really yours
+                    | and works out the level
                     v
-     Level judgment: L1.0 – L7.0 (0.5-step increments)
+     Usage level: 1 – 5
                     |
                     v
      TIMELINE.md (longitudinal growth tracking)
@@ -114,16 +117,16 @@ Cada archivo convertido incluye frontmatter con metadatos: fecha, recuento de to
 
 ### Mentoría (`멘토링`)
 
-Cuatro modos de coaching, cada uno centrado en dimensiones de habilidad distintas:
+Cuatro modos de coaching:
 
-| Modo | Disparador | Qué hace | Ejes centrales |
-|------|-----------|----------|----------------|
-| **A — Calidad de las peticiones** | "요청 코칭해줘" | Califica tus prompts de A a D según claridad y contexto | DECOMP + CTX |
-| **B — Diagnóstico de antipatrones** | "뭘 잘못하고 있는지" | Detecta malos hábitos con ejemplos concretos y estrategias de corrección | FAIL + VERIFY |
-| **C — Aprendizaje de conceptos** | "이게 뭐야" | Explica en lenguaje llano los conceptos de tus sesiones recientes | META |
-| **D — Coaching completo** (por defecto) | "멘토링해줘" | Chequeo completo de los 6 ejes, veredicto de nivel y plan de acción | los 6 ejes |
+| Modo | Disparador | Qué hace |
+|------|-----------|----------|
+| **A — Coaching de peticiones** | "요청 코칭해줘" | Revisa tus peticiones y te muestra formas más claras de decirlas |
+| **B — Revisión de hábitos** | "뭘 잘못하고 있는지" | Encuentra en lo que dijiste hábitos que conviene cambiar y te muestra qué hacer en su lugar |
+| **C — Aprendizaje de conceptos** | "이게 뭐야" | Explica en lenguaje llano los conceptos de tus sesiones recientes |
+| **D — Coaching completo** (por defecto) | "멘토링해줘" | Mira tu trabajo reciente en conjunto: tu nivel de uso, lo que hiciste bien y qué probar después |
 
-El modo D genera un gráfico de radar en texto y un plan de acción en tres pasos: una cosa para hacer ahora mismo, una esta semana y una en el plazo de un mes.
+El modo D termina con un plan de acción en tres pasos: una cosa para hacer ahora mismo, una esta semana y una en el plazo de un mes. Si tu forma de trabajar ya encaja con la tarea, te dice que sigas así.
 
 Los resultados del coaching pueden guardarse en `~/vibe-sunsang/exports/mentor-YYYY-MM-DD.md`.
 
@@ -131,7 +134,7 @@ Los resultados del coaching pueden guardarse en `~/vibe-sunsang/exports/mentor-Y
 
 ### Informe de crecimiento (`성장`)
 
-Delega el análisis en un subagente dedicado `growth-analyst` para mantener ligero el contexto principal. El agente lee tus archivos de sesión, puntúa las seis dimensiones y redacta un informe completo.
+Delega el análisis en un subagente dedicado `growth-analyst` para mantener ligero el contexto principal. El agente lee tus archivos de sesión, busca en tus propias palabras qué delegaste en Claude y redacta el informe. Un script comprueba que cada cita sea realmente algo que dijiste y después calcula el nivel.
 
 **Opciones de rango temporal:**
 
@@ -144,15 +147,14 @@ Delega el análisis en un subagente dedicado `growth-analyst` para mantener lige
 
 **El informe incluye:**
 
-1. Estadísticas básicas —número de sesiones, número de mensajes, uso de tokens
-2. Análisis de las 6 dimensiones técnicas con puntuaciones y pesos
-3. Gráfico de radar en texto
-4. Tabla de estado de las condiciones de puerta (requisitos para alcanzar el siguiente nivel)
-5. Detección de antipatrones (calibrada a tu tipo de espacio de trabajo)
-6. Comparación longitudinal con todos los informes anteriores
-7. Tarjeta de nivel con barra de progreso
-8. Mensaje de ascenso si has subido de nivel (L4→L5 tiene un evento especial: "el muro del 80%")
-9. Actualización automática de `TIMELINE.md`
+1. Tu nivel de uso y los puntos extra —marcado como provisional cuando todavía hay poco trabajo que mirar
+2. Hasta tres cosas para probar después —lo que dijiste, junto a cómo podrías decirlo
+3. Buenas decisiones —incluidas las tareas sencillas pedidas de forma sencilla
+4. Qué delegaste en cada trabajo, con tus propias palabras como prueba
+5. Comparación con informes anteriores hechos con los mismos criterios
+6. Novedades de Claude Code relacionadas con tu trabajo, si las hay
+7. Lo que los registros no pueden mostrar —por ejemplo, los resultados que comprobaste a simple vista
+8. Actualización automática de `TIMELINE.md`
 
 ---
 
@@ -162,64 +164,41 @@ Responde preguntas sobre el propio framework de vibe-sunsang:
 
 | Tema | Descripción |
 |------|-------------|
-| Sistema de niveles | Progresión de 7 niveles (en incrementos de 0,5) y qué significa cada uno |
-| Los seis ejes | Definiciones y ejemplos de DECOMP, VERIFY, ORCH, FAIL, CTX y META |
-| Tipos de espacio de trabajo | Qué implica Builder / Explorer / Designer / Operator para tu análisis |
+| Niveles de uso | Los cinco niveles y qué significa cada uno |
+| Recomendaciones actuales | Cómo recomienda trabajar Claude Code ahora y cuándo no hace falta un método |
+| Tipos de espacio de trabajo | Qué significan Builder / Explorer / Designer / Operator y qué antipatrones y conceptos corresponden a cada uno |
 | Antipatrones | Malos hábitos que vigilar, calibrados a tu tipo de espacio de trabajo |
 | Calidad de las peticiones | Cómo escribir mejores prompts |
-| Métricas de crecimiento | Fórmula del Fit Score, condiciones de puerta, pesos por tipo |
 
 ---
 
-## Sistema de niveles
+## Niveles de uso
 
-### 6 dimensiones técnicas
+Los niveles parten de una sola pregunta: **¿cuánto trabajo puedes delegar en Claude?**
 
-| Código | Dimensión | Definición en una línea |
-|--------|-----------|-------------------------|
-| **DECOMP** | Descomposición de tareas | Dividir peticiones complejas en unidades que la IA puede manejar |
-| **VERIFY** | Estrategia de verificación | Revisar críticamente la salida de la IA en lugar de aceptarla sin más |
-| **ORCH** | Orquestación | Combinar herramientas, agentes y flujos de trabajo |
-| **FAIL** | Recuperación ante fallos | Diagnosticar errores y encontrar alternativas |
-| **CTX** | Gestión del contexto | Proporcionar a la IA antecedentes, restricciones y objetivos |
-| **META** | Metacognición | Reconocer y ajustar estratégicamente tus patrones de uso de la IA |
+**1** Pedir (시키기) · **2** Revisar y corregir (보고 고치기) · **3** Delegar también la comprobación (확인까지 맡기기) · **4** Delegar hasta el final (끝까지 맡기기) · **5** Dejar que funcione solo (알아서 돌게 하기)
 
-### Tipos de espacio de trabajo y pesos
+Los nombres entre paréntesis son los que verás en tu informe. Solo cuenta como prueba lo que dijiste tú. Los criterios completos están en [levels.md](skills/vibe-sunsang-knowledge/references/common/levels.md) (en coreano).
 
-Los pesos del análisis varían según lo que realmente haces:
+### Un nivel más alto no siempre es la respuesta correcta
 
-| Dimensión | Builder | Explorer | Designer | Operator |
-|-----------|---------|----------|----------|----------|
-| DECOMP | **25%** | 15% | 20% | 15% |
-| VERIFY | **25%** | 15% | 15% | 20% |
-| ORCH | 15% | 10% | 10% | **25%** |
-| FAIL | 15% | **20%** | 10% | **20%** |
-| CTX | 10% | **20%** | **25%** | 10% |
-| META | 10% | **20%** | **20%** | 10% |
+- El nivel muestra la amplitud de lo que puedes hacer. No significa que todas las tareas deban hacerse en el nivel 5
+- Pedir de forma sencilla algo sencillo es hacerlo bien, y no baja tu nivel
+- Usar una función como `/goal` o `/loop` no sube tu nivel por sí solo
+- Los objetivos, las repeticiones y programaciones, y varios agentes dan puntos extra cuando encajan con la tarea, y aparecen junto a tu nivel (hasta +3). No usarlos no te resta nada
 
-### Progresión de 7 niveles (por tipo de espacio de trabajo)
+### Sigue las recomendaciones actuales de Claude Code
 
-| Nivel | Builder | Explorer | Designer | Operator |
-|-------|---------|----------|----------|----------|
-| L1 | Observer | Asker | Dreamer | User |
-| L2 | Tinkerer | Curious | Sketcher | Repeater |
-| L3 | Collaborator | Digger | Shaper | Optimizer |
-| L4 | Pilot | Investigator | Planner | Builder |
-| L5 | Architect | Analyst | Strategist | Engineer |
-| L6 | Conductor | Synthesizer | Director | Orchestrator |
-| L7 | Forgemaster | Scholar | Visionary | Automator |
+El coaching refleja la forma de trabajar que Claude Code recomienda ahora. Esas recomendaciones están reunidas en [feature-map.md](skills/vibe-sunsang-knowledge/references/common/feature-map.md) (en coreano), junto con la fecha en que se comprobaron por última vez. Cada informe de crecimiento comprueba si ha habido novedades desde entonces y te cuenta solo las relacionadas con tu trabajo. Si no puede comprobarlo, el informe indica de qué fecha son las recomendaciones.
 
-Los niveles se puntúan internamente con dos decimales y se redondean a incrementos de 0,5 al mostrarse. El criterio no es "¿puedes hacerlo?", sino "¿lo haces de forma consistente?".
+### Tipos de espacio de trabajo
 
-### Condiciones de puerta
+Builder (programación), Explorer (investigación y aprendizaje), Designer (planificación) y Operator (automatización) no cambian tu nivel. Solo deciden qué antipatrones y conceptos se explican.
 
-| Puerta | Requisito |
-|--------|-----------|
-| L3 | Ratio de especificidad de contexto > 0.5 |
-| L4 | Ratio de verificación > 0.15 Y ratio de corrección > 0.05 |
-| L5 | Diversidad de herramientas > 8 (o uso de herramienta de orquestación) Y ratio estratégico > 0.05 |
-| L6 | Experiencia multiagente demostrada |
-| L7 | Puerta de L6 + evidencia de contribución externa |
+### Límites
+
+- Estos criterios son para el coaching. Todavía no hay ningún experimento que haya confirmado directamente su efecto en personas que no programan, así que no los uses para evaluar ni comparar a nadie
+- Los informes hechos con la antigua escala de 7 niveles se conservan tal cual, pero sus niveles no se comparan con los nuevos
 
 ---
 
@@ -256,7 +235,7 @@ Todos los datos del usuario viven en `~/vibe-sunsang/`. El código del plugin vi
 │   └── INDEX.md              ← full project index
 ├── exports/                  ← growth reports, mentor session saves
 └── growth-log/
-    ├── TIMELINE.md           ← level and 6-axis history across all reports
+    ├── TIMELINE.md           ← usage level history across all reports
     └── weekly/               ← weekly retrospective notes
 ```
 

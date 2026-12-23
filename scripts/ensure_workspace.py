@@ -10,12 +10,15 @@
   누락하던 유실 결함을 여기서 수정한다.
 
 출력(마지막 줄, `--json` 시 JSON):
-  STATUS <fresh|v2|v1_migrated>  CONFIG <present|absent>
+  STATUS <fresh|v2|v1_migrated>  CONFIG <present|absent>  RULES <ok|old>
+RULES old는 폴더의 CLAUDE.md에 없어진 옛 평가 기준이 남아 있다는 뜻이다.
+`--refresh-rules`를 주면 원본을 백업하고 새 안내로 바꾼다.
 호출부(스킬)는 이 한 줄만 보면 초기설정 여부를 판단할 수 있다.
 """
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -27,6 +30,8 @@ V1_DATA_DIRS = {
 }
 V1_CONFIG_DIR = "10-scripts"
 CONFIG_FILES = ("project_names.json", "workspace_types.json")
+TEMPLATE = Path(__file__).resolve().parent.parent / "references" / "CLAUDE-MD-TEMPLATE.md"
+OLD_RULES = re.compile(r"DECOMP|Fit Score|6축|레벨 시스템")
 
 
 def merge_move(src: Path, dst: Path, actions: list) -> None:
@@ -45,9 +50,30 @@ def merge_move(src: Path, dst: Path, actions: list) -> None:
         actions.append(f"move {item} -> {target}")
 
 
-def ensure(base: Path) -> dict:
+def rules_are_old(base: Path) -> bool:
+    rules = base / "CLAUDE.md"
+    return rules.is_file() and bool(OLD_RULES.search(rules.read_text(encoding="utf-8", errors="replace")))
+
+
+def refresh_rules(base: Path, actions: list) -> None:
+    """옛 기준이 남은 CLAUDE.md를 백업하고 새 안내로 바꾼다. 옛 기준이 없으면 아무것도 하지 않는다."""
+    if not rules_are_old(base):
+        return
+    rules, backup, n = base / "CLAUDE.md", base / "CLAUDE.md.bak", 1
+    while backup.exists():
+        n += 1
+        backup = base / f"CLAUDE.md.bak{n}"
+    shutil.copy2(str(rules), str(backup))
+    shutil.copyfile(str(TEMPLATE), str(rules))
+    actions.append(f"backup {rules} -> {backup}")
+
+
+def ensure(base: Path, refresh: bool = False) -> dict:
     base = base.expanduser()
     actions: list = []
+
+    if refresh:
+        refresh_rules(base, actions)
 
     # v2 표준 디렉토리 보장
     for d in ("config", "conversations", "exports", "growth-log/weekly"):
@@ -95,6 +121,7 @@ def ensure(base: Path) -> dict:
         "base": str(base),
         "status": status,
         "config_present": config_present,
+        "rules_old": rules_are_old(base),
         "actions": actions,
     }
 
@@ -104,9 +131,11 @@ def main() -> int:
     ap.add_argument("--base", type=Path, default=Path.home() / "vibe-sunsang",
                     help="워크스페이스 루트 (기본: ~/vibe-sunsang)")
     ap.add_argument("--json", action="store_true", help="JSON으로 상세 출력")
+    ap.add_argument("--refresh-rules", action="store_true",
+                    help="옛 평가 기준이 남은 CLAUDE.md를 백업하고 새 안내로 바꾼다")
     args = ap.parse_args()
 
-    result = ensure(args.base)
+    result = ensure(args.base, args.refresh_rules)
 
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -115,7 +144,8 @@ def main() -> int:
             print(f"  {a}")
     # 스킬이 파싱하는 상태 라인 (항상 마지막)
     print(f"STATUS {result['status']}  CONFIG "
-          f"{'present' if result['config_present'] else 'absent'}")
+          f"{'present' if result['config_present'] else 'absent'}  "
+          f"RULES {'old' if result['rules_old'] else 'ok'}")
     return 0
 
 

@@ -63,8 +63,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ensure_workspace.py" 2>/dev/null || pytho
 1. `${CLAUDE_PLUGIN_ROOT}/references/CLAUDE-MD-TEMPLATE.md`의 내용을 읽는다
 2. `$HOME/vibe-sunsang/CLAUDE.md`에 Write로 저장한다
 
-이미 있으면:
-> "기존 CLAUDE.md를 유지합니다."
+이미 있으면 Step 0 출력의 `RULES` 값을 본다(출력이 없으면 스크립트를 한 번 돌린다):
+- `RULES ok` → "기존 CLAUDE.md를 유지합니다."
+- `RULES old` → 폴더의 `CLAUDE.md`에 없어진 옛 평가 기준이 남아 새 기준과 부딪친다. 같은 스크립트를 `--refresh-rules`로 한 번 더 돌린다(원본을 `CLAUDE.md.bak`으로 남기고 새 안내로 바꾼다). 백업에 사용자가 직접 덧붙인 내용이 있으면 새 파일에 옮긴다. "폴더 안내를 새 기준으로 바꿨어요. 예전 것은 CLAUDE.md.bak에 있어요." 한 줄만 알리고 계속한다.
 
 **.gitignore 생성:**
 
@@ -151,7 +152,7 @@ ls "$HOME/.claude/projects/"
     "options": [
       {"label": "{추측한 이름}", "description": "디렉토리 경로에서 추측한 이름이에요"},
       {"label": "다른 이름", "description": "Other에 원하는 이름을 입력해주세요"},
-      {"label": "건너뛰기", "description": "이 프로젝트는 분석하지 않아요"}
+      {"label": "건너뛰기", "description": "이름을 붙이지 않고 넘어가요. 대화는 폴더 이름 그대로 함께 변환돼요"}
     ],
     "multiSelect": false
   }]
@@ -163,8 +164,8 @@ ls "$HOME/.claude/projects/"
 **규칙:**
 - 한 번에 5개까지만 질문합니다 (너무 많으면 피로)
 - 프로젝트가 5개를 초과하면 5개씩 나눠서 반복합니다. 각 묶음 후 "더 진행할까요?"를 확인합니다.
-- 세션이 5개 미만인 프로젝트는 자동으로 건너뜁니다 (사용자에게 알림)
-- "건너뛰기"를 선택한 프로젝트는 매핑에서 제외
+- 세션이 5개 미만인 프로젝트는 이름을 묻지 않고 넘어갑니다 (사용자에게 알림)
+- 이름을 묻지 않았거나 "건너뛰기"를 고른 프로젝트는 이름 매핑에서만 빠집니다. 변환과 분석에는 폴더 이름 그대로 들어가므로 "분석하지 않는다"고 말하지 않습니다
 - **재온보딩 시**: 이미 매핑된 프로젝트는 건너뛰고 새 프로젝트만 질문
 
 결과를 `"$HOME/vibe-sunsang/config/project_names.json"`에 저장합니다.
@@ -256,37 +257,22 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/convert_sessions.py --force --names-file "
 
 **설정 완료!**
 
-프로젝트 유형별로 맞춤 분석을 받을 수 있습니다:
+방금 고른 프로젝트 유형은 자주 하는 실수와 알아두면 좋은 개념을 골라 드리는 데 쓰여요. 사용 수준을 보는 기준은 어떤 유형이든 같아요.
 
-| 유형 | 분석 내용 |
-|------|----------|
-| Builder (구현자) | 코딩 요청 품질, 에러 대응, 코드 이해도 |
-| Explorer (탐험자) | 질문 깊이, 출처 검증, 비판적 사고 |
-| Designer (기획자) | 기획 구체성, 구조화, 실현 가능성 |
-| Operator (운영자) | 자동화 품질, 에러 처리, 재사용성 |
+**사용 수준 5가지:**
 
-**v2 레벨 시스템:**
+바선생은 **내가 Claude에게 무엇까지 넘길 수 있나**를 봅니다: 시키기, 보고 고치기, 확인까지 맡기기, 끝까지 맡기기, 알아서 돌게 하기.
 
-바선생은 6가지 기술 차원으로 AI 활용 능력을 분석합니다:
-
-| 기술 차원 | 쉬운 설명 |
-|----------|----------|
-| DECOMP (작업 분해) | 큰 요청을 작은 단계로 나누는 능력 |
-| VERIFY (검증 전략) | AI 결과를 확인하고 검증하는 능력 |
-| ORCH (오케스트레이션) | 여러 도구를 조합하여 활용하는 능력 |
-| FAIL (실패 대응) | 오류가 나면 원인을 파악하고 대처하는 능력 |
-| CTX (맥락 관리) | AI에게 필요한 정보를 잘 전달하는 능력 |
-| META (메타인지) | 내가 AI를 어떻게 쓰는지 돌아보는 능력 |
-
-레벨은 L1.0(입문)부터 L7.0(마스터)까지, 0.5 단위로 세밀하게 측정됩니다. 유형마다 중요한 축이 달라서, 나에게 맞는 맞춤 분석을 받을 수 있어요.
+높은 수준이 정답은 아니에요. 간단한 일을 간단하게 시킨 것도 잘한 선택이에요. 바선생은 일마다 방식이 맞았는지 보고, 요즘 Claude Code가 권하는 사용법에서 다음에 해 볼 것을 골라 드려요.
 
 사용할 수 있는 기능:
 
 | 명령 | 설명 |
 |------|------|
 | `/vibe-sunsang 변환` | 새 대화 변환 (매주 실행 권장) |
-| `/vibe-sunsang 멘토링` | AI 활용 능력 코칭 (유형별 6축 맞춤) |
-| `/vibe-sunsang 성장` | 성장 분석 리포트 (6축 레이더 차트 포함) |
+| `/vibe-sunsang 멘토링` | 내가 한 요청을 바탕으로 한 AI 활용 코칭 |
+| `/vibe-sunsang 성장` | 성장 리포트 (지금 사용 수준과 다음에 해 볼 것) |
+| `/vibe-sunsang 지식` | 사용 수준, 요즘 권하는 사용법, 개념 설명 |
 
 **추천 루틴:**
 1. 매주 금요일, `/vibe-sunsang 변환` 으로 이번 주 대화 변환
@@ -294,6 +280,8 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/convert_sessions.py --force --names-file "
 3. 행동 계획 실천
 
 ---
+
+> 사용자가 수준 기준을 더 물으면 `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/levels.md`를, 요즘 사용법을 물으면 같은 폴더의 `feature-map.md`를 읽고 답한다.
 
 ### Step 7: 바로 시작할지 물어보기
 
@@ -305,8 +293,8 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/convert_sessions.py --force --names-file "
     "question": "바로 이번 주 리뷰를 시작해볼까요?",
     "header": "다음 단계",
     "options": [
-      {"label": "멘토링 시작", "description": "AI 활용 능력 코칭 세션을 바로 시작해요 (6축 분석)"},
-      {"label": "성장 리포트 생성", "description": "성장 분석 리포트를 자동 생성해요 (6축 레이더 차트 포함)"},
+      {"label": "멘토링 시작", "description": "내가 한 요청을 바탕으로 코칭을 바로 시작해요"},
+      {"label": "성장 리포트 생성", "description": "지금 사용 수준과 다음에 해 볼 것을 리포트로 정리해요"},
       {"label": "나중에 할게요", "description": "여기서 마무리할게요"}
     ],
     "multiSelect": false

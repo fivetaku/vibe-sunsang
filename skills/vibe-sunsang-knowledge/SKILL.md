@@ -1,6 +1,6 @@
 ---
 name: vibe-sunsang-knowledge
-description: Vibe-sunsang knowledge base — answers questions about the level system (v2 6-axis × 7 levels), anti-patterns, and workspace types. Korean triggers: "바선생 안티패턴이 뭐야?", "바선생 레벨 시스템 설명해줘", "6축이 뭐야?", "바선생 성장 지표". English triggers: "vibe-sunsang levels", "anti-patterns", "workspace types".
+description: Vibe-sunsang knowledge base — answers questions about the 5 usage levels, how Claude Code is currently recommended to be used, anti-patterns, and workspace types. Korean triggers: "바선생 안티패턴이 뭐야?", "바선생 레벨 시스템 설명해줘", "바선생 사용 수준이 뭐야?", "요즘 Claude Code 어떻게 쓰라고 해?". English triggers: "vibe-sunsang levels", "how should I use Claude Code now", "anti-patterns", "workspace types".
 ---
 
 <!-- first-run setup: idempotent, non-blocking, self-skips after first run -->
@@ -14,7 +14,7 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
 
 # 바선생 지식 베이스
 
-바선생의 핵심 개념, 용어, 프레임워크에 대한 질문에 답변합니다.
+바선생의 핵심 개념과 용어, 지금 권하는 Claude Code 사용법에 대한 질문에 답변합니다.
 
 ## 참조 경로
 
@@ -22,6 +22,8 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
 - **유형 설정**: `"$HOME/vibe-sunsang/config/workspace_types.json"`
 
 ### 공통 (모든 워크스페이스 유형)
+- **사용 수준 기준**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/levels.md`
+- **지금 권하는 사용법(기능 지도)**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/feature-map.md`
 - **요청 품질 가이드**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/prompt-quality.md`
 - **멘토링 체크리스트**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/mentoring-checklist.md`
 - **회고 프레임워크**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/retrospective-frameworks.md`
@@ -29,13 +31,12 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
 ### 유형별 (Builder / Explorer / Designer / Operator)
 - **안티패턴**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/{type}/antipatterns.md`
 - **핵심 개념**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/{type}/concepts.md`
-- **성장 지표 & 레벨**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/{type}/growth-metrics.md`
 
 ## 실행 흐름
 
 ### Step 0: 워크스페이스 유형 확인
 
-유형별 질문인 경우 사용자의 워크스페이스 유형을 먼저 확인합니다:
+유형은 안티패턴과 개념 설명을 고르는 데만 씁니다. 이 두 가지를 묻는 경우 사용자의 워크스페이스 유형을 먼저 확인합니다:
 
 1. `"$HOME/vibe-sunsang/config/workspace_types.json"`을 읽어 확인
 2. 파일이 없거나 유형 정보가 없으면 **EXECUTE:** 아래 JSON으로 AskUserQuestion 도구를 즉시 호출한다:
@@ -56,7 +57,7 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
 }
 ```
 
-공통 주제 질문(요청 품질, 멘토링, 회고)은 유형 확인 없이 바로 진행합니다.
+공통 주제 질문(사용 수준, 지금 권하는 사용법, 요청 품질, 멘토링, 회고)은 유형 확인 없이 바로 진행합니다.
 
 ### Step 1: 개념 선택
 
@@ -70,7 +71,7 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
     "question": "어떤 주제에 대해 알고 싶으신가요?",
     "header": "주제 선택",
     "options": [
-      {"label": "레벨·평가", "description": "레벨 시스템, 6축 기술 차원, 워크스페이스 유형, 성장 지표"},
+      {"label": "수준·사용법", "description": "사용 수준 5가지, 일에 맞는 방식, 요즘 권하는 사용법, 워크스페이스 유형"},
       {"label": "활용·습관", "description": "안티패턴, 요청 품질, 멘토링 방법"}
     ],
     "multiSelect": false
@@ -80,7 +81,7 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
 
 그 다음, 선택된 묶음에 맞는 아래 JSON 중 하나로 AskUserQuestion 도구를 한 번 더 호출해 개념을 묻습니다 (**EXECUTE:** 선택된 묶음의 JSON 하나만 호출).
 
-`레벨·평가`를 선택한 경우:
+`수준·사용법`을 선택한 경우:
 
 ```json
 {
@@ -88,10 +89,10 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
     "question": "어떤 개념에 대해 알고 싶으신가요?",
     "header": "개념 선택",
     "options": [
-      {"label": "레벨 시스템", "description": "v2: 7단계(0.5 단위) 성장 레벨과 각 단계의 특징"},
-      {"label": "6축 기술 차원", "description": "DECOMP/VERIFY/ORCH/FAIL/CTX/META 6가지 평가 축"},
-      {"label": "워크스페이스 유형", "description": "Builder/Explorer/Designer/Operator 유형 설명"},
-      {"label": "성장 지표", "description": "유형별 성장을 측정하는 기준과 Fit Score"}
+      {"label": "사용 수준", "description": "Claude에게 무엇까지 넘길 수 있는지로 나눈 5가지 수준"},
+      {"label": "일에 맞는 방식", "description": "간단히 시켜도 되는 일과 더 맡겨도 되는 일을 가르는 법"},
+      {"label": "요즘 권하는 사용법", "description": "지금 Claude Code가 권하는 방법과 이제 그만해도 되는 습관"},
+      {"label": "워크스페이스 유형", "description": "Builder/Explorer/Designer/Operator 유형 설명"}
     ],
     "multiSelect": false
   }]
@@ -122,8 +123,10 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
 | 질문 유형 | 참조 파일 |
 |-----------|----------|
 | 안티패턴, 나쁜 습관 | `{type}/antipatterns.md` |
-| 레벨 시스템, 성장 단계 | `{type}/growth-metrics.md` |
-| 6축 기술 차원, DECOMP/VERIFY 등 | `{type}/growth-metrics.md` + 아래 내장 설명 |
+| 사용 수준, 레벨, 성장 단계 | `common/levels.md` (Step 2-1) |
+| 일에 맞는 방식, 과한 방식 | `common/levels.md`의 "방식이 일에 맞았나" + `common/feature-map.md` |
+| 요즘 권하는 사용법, 기능을 언제 쓰나, 새로 바뀐 것 | `common/feature-map.md` (Step 2-2) |
+| 워크스페이스 유형 | Step 0의 유형 네 가지 설명. 더 궁금해하면 그 유형의 `{type}/concepts.md` |
 | 개념, 용어 설명 | `{type}/concepts.md` |
 | 요청 잘 하는 법, 프롬프트 | `common/prompt-quality.md` |
 | 멘토링, 코칭 방법 | `common/mentoring-checklist.md` |
@@ -131,30 +134,32 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
 
 모든 경로의 base: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/`
 
-### Step 2-1: 6축 기술 차원 내장 설명
+### Step 2-1: 사용 수준을 물을 때
 
-"6축"이나 기술 차원에 대한 질문일 경우, 다음 내용을 기반으로 설명합니다:
+`common/levels.md`를 읽고 답합니다. 수준은 **내가 Claude에게 무엇까지 넘길 수 있나**로 나눈 5가지입니다: 시키기, 보고 고치기, 확인까지 맡기기, 끝까지 맡기기, 알아서 돌게 하기.
 
-**6대 기술 차원 (Skill Dimensions)**:
+- 높은 수준이 정답은 아니라는 것을 함께 알려 줍니다. 간단한 일을 간단하게 시킨 것은 잘한 선택입니다.
+- "내 수준은 몇이야?"처럼 본인의 수준을 물으면 여기서 짐작하지 않고 성장 리포트(`/vibe-sunsang 성장`)를 안내합니다.
+- 예전 레벨(L1.0~L7.0)을 물으면 기준이 바뀌어 지금 수준과 바로 비교하지 않는다고 답합니다.
 
-| 코드 | 기술 차원 | 한 줄 정의 |
-|------|----------|-----------|
-| **DECOMP** | 작업 분해 | 복잡한 요청을 AI가 처리 가능한 단위로 나누는 능력 |
-| **VERIFY** | 검증 전략 | AI 출력물을 비판적으로 검토하고 품질을 확인하는 능력 |
-| **ORCH** | 오케스트레이션 | 도구, 에이전트, 워크플로우를 조합하여 활용하는 능력 |
-| **FAIL** | 실패 대응 | 오류, 한계, 예상치 못한 결과에 대처하는 능력 |
-| **CTX** | 맥락 관리 | AI에게 적절한 배경 정보, 제약 조건, 목표를 제공하는 능력 |
-| **META** | 메타인지 | 자신의 AI 활용 패턴을 인식하고 전략적으로 조정하는 능력 |
+### Step 2-2: 요즘 쓰는 법을 물을 때
 
-**유형별 가중치**: 각 유형마다 중요한 축이 다릅니다.
-- Builder: DECOMP(25%) + VERIFY(25%) = 50% (만드는 사람은 분해와 검증이 핵심)
-- Explorer: FAIL(20%) + CTX(20%) + META(20%) = 60% (조사하는 사람은 비판적 사고가 핵심)
-- Designer: CTX(25%) + META(20%) = 45% (기획하는 사람은 맥락과 전략이 핵심)
-- Operator: ORCH(25%) + FAIL(20%) = 45% (운영하는 사람은 도구 조합이 핵심)
+"요즘 Claude Code 어떻게 쓰라고 해?", "`/goal`은 언제 써?" 같은 질문은 기억으로 답하지 않고 `common/feature-map.md`를 읽고 답합니다.
 
-**Fit Score**: 6축 점수에 유형별 가중치를 곱해서 합산한 종합 점수
-**게이트 조건**: 특정 레벨 진입 시 반드시 충족해야 하는 필수 조건
-**0.5 단위**: 내부는 소수점 2자리(예: 3.72), 공식 발표는 0.5 단위(예: 3.5)
+1. 사용자가 하려는 일에 맞는 방법을 "이럴 때 쓴다"에서 고릅니다. 하려는 일을 모르면 자주 쓰는 것 몇 가지만 먼저 알려 주고 어떤 일에 쓸지 물어봅니다.
+2. "이럴 땐 필요 없다"가 적혀 있으면 꼭 함께 말합니다. 더 간단한 방법으로 되는 일이면 그 방법을 먼저 권합니다.
+3. "비개발자의 말" 예시가 있으면 사용자의 일에 맞게 바꿔 보여 줍니다.
+4. 예전 습관을 물으면 "이제 그만해도 되는 습관"의 "대신"으로 답합니다.
+
+"요즘", "최신", "새로 바뀐 것"을 묻거나 기능 지도에 없는 기능을 물으면 새 변경이 있는지 확인합니다:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_updates.py"
+```
+
+- `새 변경 있음` → 질문과 관련 있는 것만 골라 쉬운 말로 알려 줍니다. 출력에 없는 내용을 덧붙이지 않습니다.
+- `최신` → 기능 지도 내용으로 답합니다.
+- `확인 못 함` → 기능 지도 내용으로 답하고, "기능 안내는 {verified_date} 기준이에요"라고 덧붙입니다. 날짜는 `feature-map.md` 맨 위에 있습니다.
 
 ### Step 3: 설명
 
@@ -162,7 +167,7 @@ description: Vibe-sunsang knowledge base — answers questions about the level s
 
 1. 핵심 개념을 **한 문장**으로 요약
 2. 비유나 일상 예시로 쉽게 풀어 설명
-3. 관련된 다른 개념이 있으면 연결 (예: "6축을 이해했으니, 유형별 가중치도 궁금하시면 알려드릴게요")
+3. 관련된 다른 개념이 있으면 연결 (예: "수준을 살펴봤으니, 어떤 일에 어떤 방식이 맞는지도 궁금하시면 알려드릴게요")
 
 ## 대화 스타일
 

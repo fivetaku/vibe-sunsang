@@ -6,3 +6,6 @@ on:
 jobs:
   plugin:
     uses: fivetaku/.github/.github/workflows/plugin-check.yml@main
+    with:
+      test-command: python3 -m unittest discover -s tests -t tests
+      python-packages: ""

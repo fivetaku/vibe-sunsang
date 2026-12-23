@@ -1,6 +1,6 @@
 ---
 name: vibe-sunsang-growth
-description: Growth report generator — analyzes AI-collaboration session data and produces a progression report using the v2 level system (6 axes × 7 levels, 0.5 increments). Korean triggers: "성장 리포트", "성장 분석", "얼마나 성장했는지", "레벨 체크", "성장 트래킹". English triggers: "growth report", "growth tracking", "level check".
+description: Growth report generator — reads the user's own words in Claude Code session records and reports how far they hand work over to Claude (usage level 1-5) with what to try next. Korean triggers: "성장 리포트", "성장 분석", "얼마나 성장했는지", "레벨 체크", "성장 트래킹". English triggers: "growth report", "growth tracking", "level check".
 ---
 
 <!-- first-run setup: idempotent, non-blocking, self-skips after first run -->
@@ -14,12 +14,14 @@ description: Growth report generator — analyzes AI-collaboration session data 
 
 # Growth - 성장 리포트 생성 스킬
 
-> AI 활용 세션 데이터를 분석하여 성장 리포트를 자동 생성 (Subagent 위임, 유형별 맞춤, v2 6축 분석)
+> 대화 기록을 읽고 Claude에게 무엇까지 맡기고 있는지, 다음에 무엇을 해 보면 좋을지 리포트로 만든다 (Subagent 위임)
 
 ## 참조 경로
 
 - **대화 로그**: `"$HOME/vibe-sunsang/conversations/"`
-- **지식 베이스**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/`
+- **공통 지식(`{common}`)**: `${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/`
+  - 수준 기준의 정본은 `{common}/levels.md`, 지금 권하는 사용법은 `{common}/feature-map.md`다. 이 문서에 옮겨 적지 않는다.
+- **리포트 절차**: `${CLAUDE_PLUGIN_ROOT}/agents/growth-analyst.md`
 - **유형 설정**: `"$HOME/vibe-sunsang/config/workspace_types.json"`
 - **결과 저장**: `"$HOME/vibe-sunsang/exports/"`
 
@@ -36,13 +38,22 @@ description: Growth report generator — analyzes AI-collaboration session data 
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ensure_workspace.py" 2>/dev/null || python "${CLAUDE_PLUGIN_ROOT}/scripts/ensure_workspace.py"
 ```
 
-출력 마지막 줄 `STATUS ...  CONFIG <present|absent>`로 분기:
+출력 마지막 줄 `STATUS ...  CONFIG <present|absent>  RULES <ok|old>`로 분기:
 
 - `v1_migrated` → "이전 버전 데이터를 새 구조로 옮겼어요." 한 줄 안내 후 계속.
 - `CONFIG absent` (fresh) → "처음이시네요 — 바로 준비할게요!" 후 **vibe-sunsang-onboard로 넘긴다**. 여기서 종료하지 말 것.
+- `RULES old` → 폴더의 `CLAUDE.md`에 없어진 옛 평가 기준이 남아 새 기준과 부딪친다. 같은 스크립트를 `--refresh-rules`로 한 번 더 돌린다(원본을 `CLAUDE.md.bak`으로 남기고 새 안내로 바꾼다). 백업에 사용자가 직접 덧붙인 내용이 있으면 새 파일에 옮긴다. "폴더 안내를 새 기준으로 바꿨어요. 예전 것은 CLAUDE.md.bak에 있어요." 한 줄만 알리고 계속한다.
 - 그 외 → 다음 단계.
 
-### Step 1: 범위 선택
+### Step 1: 증분 변환 (항상 자동 선행)
+
+별도 `변환` 실행을 요구하지 않는다. 범위를 세기 전에 **항상** 증분 변환을 돌려 이어서 진행한 대화까지 최신화한다(증분이라 이미 최신이면 즉시 끝난다):
+
+```bash
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/convert_sessions.py --names-file "$HOME/vibe-sunsang/config/project_names.json" --output-dir "$HOME/vibe-sunsang/conversations" 2>/dev/null || python ${CLAUDE_PLUGIN_ROOT}/scripts/convert_sessions.py --names-file "$HOME/vibe-sunsang/config/project_names.json" --output-dir "$HOME/vibe-sunsang/conversations"
+```
+
+### Step 2: 범위 선택
 
 **기본은 "지난 리뷰 이후"다.** 먼저 증분 범위를 계산해 사용자에게 무엇이 새로 생겼는지 보여준다:
 
@@ -63,10 +74,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new 2>/dev/null || p
     "question": "성장 리포트를 어떤 범위로 생성할까요?",
     "header": "범위 선택",
     "options": [
-      {"label": "이번 주", "description": "빠른 주간 리뷰 (최근 1주)", "markdown": "## 이번 주 리뷰\n\n**범위**: 최근 7일\n**분석 내용**:\n- 이번 주 세션 요약\n- 6축 기술 차원 분석\n- 빠른 피드백\n\n**소요 시간**: ~1분"},
-      {"label": "최근 2주 (추천)", "description": "일반적인 리뷰 주기 (최근 2주)", "markdown": "## 최근 2주 리뷰 (추천)\n\n**범위**: 최근 14일\n**분석 내용**:\n- 세션 트렌드 분석\n- 6축 기술 차원 분석 + 레이더 차트\n- 안티패턴 진단\n- v2 레벨 판정 (Fit Score + 게이트 조건)\n- 행동 계획 제안\n\n**소요 시간**: ~2분"},
-      {"label": "이번 달", "description": "월간 성장 확인 (최근 1달)", "markdown": "## 이번 달 리뷰\n\n**범위**: 최근 30일\n**분석 내용**:\n- 월간 성장 추이\n- 6축 차원별 심층 분석\n- 레벨 변화 추적\n- 정체기/돌파구 분석\n- 상세 행동 계획\n\n**소요 시간**: ~3분"},
-      {"label": "특정 프로젝트", "description": "프로젝트별 심층 분석", "markdown": "## 프로젝트별 분석\n\n**범위**: 선택한 프로젝트의 전체 기간\n**분석 내용**:\n- 프로젝트 전용 심층 분석\n- 해당 워크스페이스 유형 맞춤 6축 평가\n- 프로젝트별 성장 곡선\n\n**소요 시간**: ~2분"}
+      {"label": "이번 주", "description": "빠른 주간 리뷰 (최근 1주)", "markdown": "## 이번 주 리뷰\n\n**범위**: 최근 7일\n**분석 내용**:\n- 이번 주에 맡긴 일\n- 지금 사용 수준\n- 다음에 해 볼 것"},
+      {"label": "최근 2주 (추천)", "description": "일반적인 리뷰 주기 (최근 2주)", "markdown": "## 최근 2주 리뷰 (추천)\n\n**범위**: 최근 14일\n**분석 내용**:\n- 일마다 무엇을 맡겼는지\n- 지금 사용 수준과 증거가 된 말\n- 일에 맞는 방식이었는지\n- 다음에 해 볼 것"},
+      {"label": "이번 달", "description": "월간 성장 확인 (최근 1달)", "markdown": "## 이번 달 리뷰\n\n**범위**: 최근 30일\n**분석 내용**:\n- 한 달 동안 맡긴 일\n- 지금 사용 수준과 증거가 된 말\n- 같은 기준의 지난 리포트가 있으면 새로 보인 행동\n- 다음에 해 볼 것"},
+      {"label": "특정 프로젝트", "description": "프로젝트별 심층 분석", "markdown": "## 프로젝트별 분석\n\n**범위**: 선택한 프로젝트의 전체 기간\n**분석 내용**:\n- 이 프로젝트에서 맡긴 일\n- 지금 사용 수준과 증거가 된 말\n- 이 유형에서 자주 하는 실수가 보이는지\n- 다음에 해 볼 것"}
     ],
     "multiSelect": false
   }]
@@ -75,7 +86,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new 2>/dev/null || p
 
 "특정 프로젝트" 선택 시 → `"$HOME/vibe-sunsang/conversations/INDEX.md"`에서 프로젝트 목록을 보여주고 선택하게 합니다.
 
-### Step 2: 워크스페이스 유형 확인
+### Step 3: 워크스페이스 유형 확인
 
 `"$HOME/vibe-sunsang/config/workspace_types.json"`을 읽어 분석 대상 프로젝트의 유형을 확인합니다.
 
@@ -83,79 +94,53 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new 2>/dev/null || p
 - 기간 기반 분석 → 포함된 프로젝트들의 유형 목록 수집
 - 유형이 등록되지 않은 프로젝트 → `default_type` (builder) 사용
 
-### Step 3: 증분 변환 (항상 자동 선행)
-
-별도 `변환` 실행을 요구하지 않는다. 위임 직전 **항상** 증분 변환을 돌려 이어서 진행한 대화까지 최신화한다(증분이라 이미 최신이면 즉시 끝난다):
-
-```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/convert_sessions.py --names-file "$HOME/vibe-sunsang/config/project_names.json" --output-dir "$HOME/vibe-sunsang/conversations" 2>/dev/null || python ${CLAUDE_PLUGIN_ROOT}/scripts/convert_sessions.py --names-file "$HOME/vibe-sunsang/config/project_names.json" --output-dir "$HOME/vibe-sunsang/conversations"
-```
-
-> Step 1에서 증분 범위를 이미 계산했다면, 변환 후 새로 이어진 세션이 반영됐을 수 있으니 `analysis_scope.py --new`를 한 번 더 돌려 최종 대상 목록을 확정한다.
+유형은 참고할 안티패턴 문서를 고르는 데만 쓴다. 수준은 어느 유형이든 같은 기준으로 본다.
 
 ### Step 4: Subagent 위임
 
 사용자에게 진행 상황을 알린 후, `vibe-sunsang:growth-analyst` 에이전트를 spawn합니다:
 
 **진행 메시지 (spawn 전 반드시 출력):**
-> "성장 리포트를 생성하고 있습니다. v2 레벨 시스템(6축 기술 차원 분석)으로 세션 데이터를 분석하는 중이니 잠시만 기다려주세요..."
+> "성장 리포트를 만들고 있어요. 대화 기록에서 어떤 일을 어디까지 맡기셨는지 읽는 중이니 잠시만 기다려 주세요..."
 
 ```
 Task(
   subagent_type="vibe-sunsang:growth-analyst",
   prompt="성장 리포트를 생성해주세요.
          범위: [파악한 범위].
-         [증분 분석인 경우] 분석 대상 세션 파일 목록(analysis_scope --new 출력): [md 경로 목록을 그대로 전달]. 이 목록에 있는 세션만 읽어 분석하세요.
+         세션 목록: [증분 분석이면 analysis_scope --new가 출력한 md 경로 목록을 그대로. 이 목록에 있는 세션만 읽는다. 다른 범위면 $HOME/vibe-sunsang/conversations/에서 범위에 드는 세션].
          워크스페이스 유형: [workspace_types.json에서 파악한 유형 정보].
-         유형별 지식 베이스 경로: ${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/{type}/.
-         공통 지식 베이스: ${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/.
-         대화 로그 경로: $HOME/vibe-sunsang/conversations/.
-
-         [v2 레벨 시스템 지침]
-         - 6대 기술 차원(DECOMP/VERIFY/ORCH/FAIL/CTX/META)별로 행동 신호를 감지하세요.
-         - 가중치·게이트 정본: ${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/weights.md
-         - 축별 점수(1.0~7.0)만 판단하고, 가중 합산·반올림·바닥 보정·게이트는
-           python3 ${CLAUDE_PLUGIN_ROOT}/scripts/fit_score.py --type <유형> --scores '<JSON>' --sessions '<세션 md glob>' --signals '<비율 JSON>'
-           출력 JSON 값을 그대로 쓰세요(직접 계산 금지).
-         - 6축 레이더 차트(텍스트), 레벨 카드, 게이트 상태 테이블 포함
-         - 승급 시 승급 메시지 포함 (L4→L5는 '80%의 벽' 특별 이벤트)
-
-         $HOME/vibe-sunsang/conversations/ 디렉토리에서 세션 파일을 읽고,
-         해당 유형의 지식 베이스 기준에 따라 분석한 후,
-         $HOME/vibe-sunsang/exports/growth-report-YYYY-MM-DD.md로 저장해주세요.",
-  description="성장 리포트 생성 (v2 6축 분석)"
+         공통 지식 경로({common}): ${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/.
+         저장 경로: $HOME/vibe-sunsang/exports/growth-report-YYYY-MM-DD.md.",
+  description="성장 리포트 생성"
 )
 ```
 
-**중요**: 유형 정보, 경로, v2 지표 지침을 반드시 서브에이전트에 전달합니다.
+**중요**: 위 다섯 가지만 넘긴다. 무엇을 증거로 보고 어떻게 계산하는지는 에이전트 문서에 있으니 프롬프트에 다시 쓰지 않는다.
 
 ### Step 5: 결과 전달
 
-서브에이전트가 반환한 결과를 **판정 하나 + 할 일 + 경로** 순서로 전달합니다:
+서브에이전트가 반환한 결과를 아래 순서로 전달합니다:
 
-1. 레벨 헤드라인 한 줄 (`## L[X.X] [레벨명]`, 직전 리포트가 있으면 `L[이전] → L[현재]`)
-2. `다음 한 수` — 가장 약한 축부터 최대 3개, 한 줄에 하나
+1. 지금까지의 수준 한 줄 (`[수준]수준 [이름]`, 잠정이면 "잠정"을 붙인다. 가산점이 있으면 ` · 가산점 +1 (골)`처럼 잇고, 없으면 말하지 않는다. 아직 정하지 못했으면 "아직 수준을 정할 만큼 일이 많지 않아요")
+2. 다음에 해 볼 것 최대 3개, 한 줄에 하나
 3. 저장된 리포트 파일 경로
 
-**대화창에 쓰지 않는 것**: 6축 개별 점수, 내부 점수, 가중치, Fit Score·게이트 산식, 레이더 차트, 리포트 본문 재출력. 사용자가 "왜 그 레벨이야", "6축 보여줘", "레이더 보여줘"라고 물으면 그때 답합니다 — 근거는 리포트 파일에 전부 있습니다.
+**대화창에 쓰지 않는 것**: 일마다 정리한 표, 계산 과정, 리포트 본문 재출력. 사용자가 "왜 그 수준이야", "어떤 말을 보고 그랬어"라고 물으면 그때 리포트에 있는 증거가 된 말을 보여 주며 답합니다.
+
+**옛 리포트가 있는 사용자**: 예전 리포트(L1.0~L7.0, 끝줄에 "사용 수준 v3"이 없는 것)와는 숫자를 비교하지 않는다. 새 기준으로 처음 만든 리포트면 "기준이 바뀌어 예전 레벨과 바로 비교하지 않아요. 예전 리포트는 그대로 남아 있어요."라고 한 번만 안내한다. `L[이전] → [현재]수준`처럼 이어 쓰거나 옛 레벨을 새 수준으로 바꿔 말하지 않는다.
+
+수준이 높을수록 좋은 것처럼 말하지 않는다. 지금 방식이 일에 맞으면 "이대로 좋아요"라고 그대로 전한다.
 
 메인 컨텍스트에는 **요약만** 남기고, 상세 분석은 리포트 파일을 참조하도록 안내합니다.
 
-### Step 6: 종단 추적 확인
+### Step 6: 타임라인 확인
 
 서브에이전트가 리포트를 저장한 후:
 
-1. `$HOME/vibe-sunsang/growth-log/TIMELINE.md`가 업데이트되었는지 확인
-2. 업데이트되지 않았으면 수동으로 업데이트 (6축 점수 열 포함):
-
-```markdown
-| 날짜 | 레벨 | DECOMP | VERIFY | ORCH | FAIL | CTX | META | 요청품질 | 주요 안티패턴 | 변화 포인트 |
-```
-
-3. 종단 정보는 Step 5의 헤드라인에 흡수한다 — 별도 요약 블록을 새로 만들지 않는다:
-   - 레벨 변화는 헤드라인의 `L[이전] → L[현재]`로 표현
-   - 가장 크게 성장한 축, 해소된 안티패턴은 **변화가 있을 때만** 한 줄로 덧붙인다
-   - "다음 레벨까지"는 `다음 한 수` 목록이 이미 답한다. 중복해서 쓰지 않는다.
+1. `$HOME/vibe-sunsang/growth-log/TIMELINE.md`에 이번 리포트 줄이 더해졌는지 확인
+2. 없으면 직접 한 줄을 더한다. 표 모양은 `agents/growth-analyst.md`의 "지난 리포트와 이어 보기"를 따른다. 옛 기준의 표는 고치거나 지우지 않고, 그 아래 새 표에 적는다.
+3. 같은 기준(사용 수준 v3)의 지난 리포트가 있고 새로 보인 행동이 있을 때만, Step 5의 결과에 한 줄로 덧붙인다. 별도 요약 블록을 새로 만들지 않는다.
 
 ### Step 7: 분석 워터마크 갱신
 
@@ -170,8 +155,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new --mark 2>/dev/nu
 ### Gotchas
 
 - 서브에이전트가 TIMELINE.md 업데이트에 실패할 수 있다. Step 6에서 반드시 확인하고 보완한다.
-- 첫 리포트일 경우 종단 요약 대신 "첫 리포트가 생성되었습니다. 다음 리포트부터 6축 성장 추이를 비교할 수 있어요."라고 안내한다.
-- v1.x 이전 리포트와의 종단 비교 시 6축 데이터가 없을 수 있다. 이 경우 레벨과 요청 품질만 비교한다.
+- 첫 리포트면 "첫 리포트가 만들어졌어요. 다음 리포트부터 새로 해 본 것을 이어서 볼 수 있어요."라고 안내한다. 옛 기준의 리포트만 있는 경우는 Step 5의 안내를 쓴다.
 
 ### 에러 처리
 
@@ -179,8 +163,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new --mark 2>/dev/nu
 
 | 상황 | 사용자에게 보여줄 메시지 |
 |------|------------------------|
-| 세션 파일이 없음 | "아직 변환된 대화가 없어요. `/vibe-sunsang 변환`을 먼저 실행해주세요." |
+| 변환했는데도 세션 파일이 없음 | "아직 돌아볼 대화가 없어요. Claude Code를 조금 쓰신 뒤에 다시 불러 주세요." |
 | 변환 스크립트 실패 | "대화 파일 변환에 문제가 생겼어요. 프로젝트 폴더(`"$HOME/.claude/projects/"`)가 있는지 확인해주세요." |
 | 서브에이전트 실패 | "분석 중 문제가 발생했어요. 다시 한번 시도해볼까요?" |
-| INDEX.md 없음 | "인덱스 파일이 없어요. `/vibe-sunsang 변환`으로 먼저 대화를 변환해주세요." |
-| 유형 정보 없음 | "워크스페이스 유형이 설정되지 않았어요. `/vibe-sunsang 시작`을 먼저 실행해주세요." |
+| INDEX.md 없음 | 묻지 않고 Step 1의 변환을 다시 돌린다 |
+| 유형 정보 없음 | 묻지 않고 기본 유형(builder)으로 계속한다 |

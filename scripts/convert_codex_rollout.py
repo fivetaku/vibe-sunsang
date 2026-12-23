@@ -4,9 +4,11 @@ Codex 세션 JSONL → Markdown 변환기 (convert_sessions.py의 Codex rollout 
 - Codex rollout 로그(~/.codex/sessions/**/*.jsonl)를 작업 디렉토리(cwd) 단위 프로젝트로 묶어
   읽기 좋은 Markdown으로 변환
 - 도구 호출은 한 줄 요약, 사람-AI 대화는 전문 보존
-- 메타데이터·v2 P0 지표를 프론트매터로 포함 (본진 변환기와 동일한 출력 계약 —
+- 메타데이터를 프론트매터로 포함 (본진 변환기와 동일한 출력 계약 —
   analysis_scope.py / growth / mentor 스킬이 그대로 소비한다)
 """
+
+from __future__ import annotations  # macOS 기본 Python 3.9에서도 돌게 한다
 
 import argparse
 import json
@@ -17,11 +19,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-# Claude 변환기와 같은 v2.4 신호 정의를 공유한다 (출력 계약 동일)
+# Claude 변환기와 같은 출력 형식을 쓴다
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from convert_sessions import (  # noqa: E402
-    SIGNAL_KEYS, DELEGATION_KEYS, _VERIFY_CMD_RE, _DONE_CRITERIA_RE, _HANDOFF_RE,
-)
+from convert_sessions import SCHEMA_VERSION  # noqa: E402
 
 
 def _is_wsl() -> bool:
@@ -71,7 +71,7 @@ ORCH_TOOLS = {"spawn_agent", "spawn_agents", "send_message", "wait_agent", "wait
 ORCH_NAMESPACES = {"collaboration", "multi_agent"}
 
 # 사용자 role로 기록되지만 사람이 쓴 게 아닌 주입 컨텍스트(환경 정보, AGENTS.md, 권한 안내 등)
-INJECTED_USER_PREFIX = re.compile(r"^\s*<[a-z_]+(\s[^>]*)?>", re.IGNORECASE)
+INJECTED_USER_PREFIX = re.compile(r"^\s*(</?[a-z_]+(\s[^>]*)?>|# AGENTS\.md instructions\b)", re.IGNORECASE)
 
 # 도구 결과에서 실패로 간주할 신호
 ERROR_SIGNALS = re.compile(
@@ -181,6 +181,13 @@ def _content_text(content) -> str:
     return "\n".join(parts).strip()
 
 
+def _human_text(content) -> str:
+    """user 메시지에서 사람이 쓴 조각만 모은다. 안내문·환경 정보·이미지 표시는 조각마다 따로 들어온다."""
+    blocks = content if isinstance(content, list) else [{"text": content}]
+    texts = [_content_text([b]) for b in blocks if isinstance(b, dict)]
+    return "\n".join(t for t in texts if t and not INJECTED_USER_PREFIX.match(t)).strip()
+
+
 def _output_text(output) -> str:
     """function_call_output / custom_tool_call_output의 output → 텍스트."""
     if isinstance(output, str):
@@ -279,19 +286,13 @@ def convert_session(jsonl_path: Path, verbose: bool = False) -> dict:
     }
 
     # --- v2 P0 지표 수집용 카운터 ---
-    user_msg_lengths = []      # 실제 사용자 발화 글자 수
     user_turn_count = 0        # 주입 컨텍스트 제외 사용자 발화 턴 수
-    bypass_turns = 0           # 승인 없이(approval never / full-access sandbox) 돈 턴 수
-    turn_count = 0             # turn_context 수 (bypass 비율 분모)
-    orch_tool_count = 0        # 멀티에이전트(collaboration) 도구 호출 수
     tool_error_count = 0       # 실패 신호가 있는 도구 결과 수
     compact_count = 0          # 컨텍스트 압축(compacted) 수
-    assistant_turn_count = 0   # assistant 메시지 수
-    thinking_turn_count = 0    # 직전에 reasoning 항목이 있던 assistant 메시지 수
-    sig = {k: 0 for k in SIGNAL_KEYS}  # v2.4 신호 (Codex에서 관측 가능한 것만 채운다)
-    saw_reasoning = False
+    features = set()           # 쓴 기능 (코칭 참고용)
     pending_tool_lines = []    # assistant 메시지 앞에 붙일 도구 요약들
     last_total_usage = None
+    program_run = False        # codex exec나 하위 에이전트처럼 사람이 대화하지 않은 기록
 
     with open(jsonl_path, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -320,17 +321,15 @@ def convert_session(jsonl_path: Path, verbose: bool = False) -> dict:
                     metadata["cwd"] = payload["cwd"]
                 if payload.get("timestamp"):
                     metadata["start_time"] = payload["timestamp"]
+                source = payload.get("source")
+                program_run = program_run or source == "exec" or (isinstance(source, dict) and "subagent" in source)
                 continue
 
             if entry_type == "turn_context":
-                turn_count += 1
                 if payload.get("cwd"):
                     metadata["cwd"] = payload["cwd"]
                 if payload.get("model"):
                     metadata["models_used"].add(payload["model"])
-                sandbox = payload.get("sandbox_policy") or {}
-                if payload.get("approval_policy") == "never" or sandbox.get("type") == "danger-full-access":
-                    bypass_turns += 1
                 continue
 
             if entry_type == "compacted":
@@ -351,7 +350,6 @@ def convert_session(jsonl_path: Path, verbose: bool = False) -> dict:
             ptype = payload.get("type")
 
             if ptype == "reasoning":
-                saw_reasoning = True
                 continue
 
             if ptype in ("function_call", "custom_tool_call", "local_shell_call", "web_search_call"):
@@ -367,19 +365,8 @@ def convert_session(jsonl_path: Path, verbose: bool = False) -> dict:
                 else:
                     args = payload.get("arguments") if ptype == "function_call" else payload.get("input")
                 metadata["tools_used"].add(name)
-                _cmd = (args.get("command") or args.get("cmd")) if isinstance(args, dict) else args
-                if isinstance(_cmd, str) and _cmd.lstrip().startswith("{"):
-                    try:
-                        _j = json.loads(_cmd)
-                        _cmd = _j.get("cmd") or _j.get("command") if isinstance(_j, dict) else _cmd
-                    except json.JSONDecodeError:
-                        pass
-                if isinstance(_cmd, list):
-                    _cmd = " ".join(str(c) for c in _cmd)
-                if isinstance(_cmd, str) and _VERIFY_CMD_RE.search(_cmd):
-                    sig["verify_cmd_count"] += 1
                 if name in ORCH_TOOLS or namespace in ORCH_NAMESPACES:
-                    orch_tool_count += 1
+                    features.add("하위 에이전트")
                 pending_tool_lines.append(_tool_summary(name, args))
                 continue
 
@@ -396,7 +383,7 @@ def convert_session(jsonl_path: Path, verbose: bool = False) -> dict:
 
             if ptype == "agent_message":
                 # 에이전트 간 메시지 = 멀티에이전트 오케스트레이션 신호
-                orch_tool_count += 1
+                features.add("하위 에이전트")
                 continue
 
             if ptype != "message":
@@ -408,24 +395,16 @@ def convert_session(jsonl_path: Path, verbose: bool = False) -> dict:
                 continue
 
             if role == "user":
-                if INJECTED_USER_PREFIX.match(text):
+                text = _human_text(payload.get("content"))
+                if not text:
                     continue  # 환경 컨텍스트/AGENTS.md 주입 — 사람 발화 아님
                 # 사용자 발화 전에 쌓인 도구 요약은 앞선 assistant 턴에 귀속
                 if pending_tool_lines and messages and messages[-1]["role"] == "assistant":
                     messages[-1]["content"] += "\n" + "\n".join(pending_tool_lines)
                 pending_tool_lines = []
                 user_turn_count += 1
-                if _DONE_CRITERIA_RE.search(text):
-                    sig["done_criteria_count"] += 1
-                if _HANDOFF_RE.search(text):
-                    sig["handoff_count"] += 1
-                user_msg_lengths.append(len(text))
                 messages.append({"role": "user", "content": text, "time": format_timestamp(timestamp)})
             elif role == "assistant":
-                assistant_turn_count += 1
-                if saw_reasoning:
-                    thinking_turn_count += 1
-                saw_reasoning = False
                 body = text
                 if pending_tool_lines:
                     body = "\n".join(pending_tool_lines) + "\n\n" + text
@@ -444,24 +423,11 @@ def convert_session(jsonl_path: Path, verbose: bool = False) -> dict:
     metadata["tools_used"] = sorted(metadata["tools_used"])
     metadata["message_count"] = len(messages)
 
-    # --- v2 P0 지표 계산 (본진과 동일한 필드명) ---
-    metadata["avg_user_msg_len"] = (
-        round(sum(user_msg_lengths) / len(user_msg_lengths)) if user_msg_lengths else 0
-    )
-    metadata["user_turn_count"] = user_turn_count
-    metadata["bypass_permission_ratio"] = (
-        round(bypass_turns / turn_count, 2) if turn_count > 0 else 0.0
-    )
-    metadata["has_orchestration"] = orch_tool_count > 0
-    metadata["orch_tool_count"] = orch_tool_count
+    metadata["human_turn_count"] = user_turn_count
+    metadata["automated"] = program_run or user_turn_count == 0
+    metadata["features_used"] = sorted(features)
     metadata["tool_error_count"] = tool_error_count
     metadata["compact_boundaries"] = compact_count
-    metadata.update(sig)
-    metadata["delegation_total"] = orch_tool_count + sum(sig[k] for k in DELEGATION_KEYS)
-    metadata["thinking_turn_ratio"] = (
-        round(thinking_turn_count / assistant_turn_count, 2) if assistant_turn_count > 0 else 0.0
-    )
-
     return {"messages": messages, "metadata": metadata}
 
 
@@ -505,17 +471,14 @@ def session_to_markdown(session_data: dict, project_name: str) -> str:
     if meta["cwd"]:
         lines.append(f"working_dir: {meta['cwd']}")
 
-    lines.append(f"avg_user_msg_len: {meta['avg_user_msg_len']}")
-    lines.append(f"user_turn_count: {meta['user_turn_count']}")
-    lines.append(f"bypass_permission_ratio: {meta['bypass_permission_ratio']}")
-    lines.append(f"has_orchestration: {str(meta['has_orchestration']).lower()}")
-    lines.append(f"orch_tool_count: {meta['orch_tool_count']}")
+    lines.append(f"schema: {SCHEMA_VERSION}")
+    lines.append(f"human_turn_count: {meta['human_turn_count']}")
+    lines.append("origin_marked: false")
+    lines.append(f"automated: {str(meta['automated']).lower()}")
+    lines.append(f"features_used: {', '.join(meta['features_used']) or '없음'}")
+    lines.append("claude_code_version: codex")
     lines.append(f"tool_error_count: {meta['tool_error_count']}")
     lines.append(f"compact_boundaries: {meta['compact_boundaries']}")
-    lines.append(f"thinking_turn_ratio: {meta['thinking_turn_ratio']}")
-    for key in SIGNAL_KEYS:
-        lines.append(f"{key}: {meta[key]}")
-    lines.append(f"delegation_total: {meta['delegation_total']}")
     lines.append("---")
     lines.append("")
 
@@ -548,7 +511,7 @@ def _has_current_schema(md_path: Path) -> bool:
     try:
         with open(md_path, "r", encoding="utf-8") as f:
             for line in f:
-                if line.startswith("delegation_total:"):
+                if line.startswith(f"schema: {SCHEMA_VERSION}"):
                     return True
                 if line.startswith("# "):
                     return False

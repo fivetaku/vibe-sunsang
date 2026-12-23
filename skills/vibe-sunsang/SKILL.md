@@ -21,9 +21,9 @@ AI 활용 성장을 돕는 멘토 에이전트. 인자(또는 사용자가 요�
 |------|------|----------|
 | `시작`, `onboard`, `설정`, `setup`, `init`, `초기화` | 초기 설정 (워크스페이스 생성, 프로젝트 매핑, 유형 분류, 첫 변환) | vibe-sunsang-onboard |
 | `변환`, `retro`, `회고`, `대화변환` | 대화 로그 변환 + 분석 가이드 | vibe-sunsang-retro |
-| `멘토링`, `mentor`, `코칭`, `coach` | AI 활용 능력 코칭 (4가지 모드) | vibe-sunsang-mentor |
-| `성장`, `growth`, `리포트`, `레벨` | 성장 리포트 자동 생성 | vibe-sunsang-growth |
-| `지식`, `knowledge`, `개념`, `용어` | 워크스페이스 유형별 개념/용어 학습 | vibe-sunsang-knowledge |
+| `멘토링`, `mentor`, `코칭`, `coach` | AI 활용 코칭 (4가지 모드) | vibe-sunsang-mentor |
+| `성장`, `growth`, `리포트`, `레벨`, `수준` | 성장 리포트 자동 생성 (지금 사용 수준과 다음에 해 볼 것) | vibe-sunsang-growth |
+| `지식`, `knowledge`, `개념`, `용어`, `사용법` | 사용 수준, 요즘 권하는 사용법, 안티패턴, 개념/용어 설명 | vibe-sunsang-knowledge |
 | (인자 없음) | 안내 메시지 출력 후 선택 | 아래 참조 |
 
 ## 인자 없이 실행한 경우
@@ -37,9 +37,9 @@ AI 활용 성장을 돕는 멘토 에이전트. 인자(또는 사용자가 요�
     "header": "바선생",
     "options": [
       {"label": "시작", "description": "초기 설정 (프로젝트 매핑, 워크스페이스 유형 분류, 첫 변환) — 처음 한 번만 하면 돼요"},
-      {"label": "멘토링", "description": "AI 활용 능력 코칭 — 요청 품질, 안티패턴, 개념 학습, 종합 코칭 4가지 모드"},
-      {"label": "성장", "description": "AI 활용 세션 데이터를 분석해서 성장 리포트를 자동 생성해요"},
-      {"label": "기타 (변환·지식)", "description": "대화 로그 변환 또는 개념/용어 학습 — 다음 단계에서 하나를 골라요"}
+      {"label": "멘토링", "description": "AI 활용 코칭 — 요청 코칭, 습관 진단, 개념 학습, 종합 코칭 4가지 모드"},
+      {"label": "성장", "description": "나눈 대화를 분석해서 지금 사용 수준과 다음에 해 볼 것을 리포트로 정리해요"},
+      {"label": "기타 (변환·지식)", "description": "대화 로그 변환, 또는 요즘 권하는 사용법과 개념 설명 — 다음 단계에서 하나를 골라요"}
     ],
     "multiSelect": false
   }]
@@ -55,7 +55,7 @@ AI 활용 성장을 돕는 멘토 에이전트. 인자(또는 사용자가 요�
     "header": "바선생",
     "options": [
       {"label": "변환", "description": "이번 주 대화 로그를 Markdown으로 변환하고 분석 가이드를 제공해요"},
-      {"label": "지식", "description": "바선생의 레벨 시스템, 안티패턴, 워크스페이스 유형 등 개념을 학습해요"}
+      {"label": "지식", "description": "사용 수준 5가지, 요즘 권하는 Claude Code 사용법, 안티패턴 등을 알려드려요"}
     ],
     "multiSelect": false
   }]

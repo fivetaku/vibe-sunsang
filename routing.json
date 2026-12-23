@@ -2,7 +2,7 @@
   "routes": [
     {
       "skill": "vibe-sunsang:vibe-sunsang-growth",
-      "when": "AI 활용 성장 리포트·레벨 분석을 원할 때",
+      "when": "AI 활용 성장 리포트·사용 수준 분석을 원할 때",
       "priority": 20,
       "keywords": [
         "성장 리포트",

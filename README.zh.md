@@ -10,7 +10,7 @@
 
 vibe-sunsang 会自动收集、转换并分析你与 Claude Code 的每一次对话——让你随着时间推移成为更高效的 AI 协作者。
 
-[快速开始](#快速开始) • [为什么选 vibe-sunsang？](#为什么选-vibe-sunsang) • [工作原理](#工作原理) • [功能模式](#功能模式) • [等级系统](#等级系统) • [环境要求](#环境要求)
+[快速开始](#快速开始) • [为什么选 vibe-sunsang？](#为什么选-vibe-sunsang) • [工作原理](#工作原理) • [功能模式](#功能模式) • [使用等级](#使用等级) • [环境要求](#环境要求)
 
 ---
 
@@ -48,7 +48,7 @@ vibe-sunsang 会自动收集、转换并分析你与 Claude Code 的每一次对
 /vibe-sunsang 변환      ← convert this week's conversations
 /vibe-sunsang 멘토링    ← get coaching on your AI usage patterns
 /vibe-sunsang 성장      ← generate a growth report
-/vibe-sunsang 지식      ← explore the level system and concepts
+/vibe-sunsang 지식      ← explore the usage levels and concepts
 ```
 
 ---
@@ -56,9 +56,11 @@ vibe-sunsang 会自动收集、转换并分析你与 Claude Code 的每一次对
 ## 为什么选 vibe-sunsang？
 
 - **数据早已在你的对话里** —— Claude Code 把每个会话都存为 JSONL。vibe-sunsang 直接读取这些文件，无需额外记录任何东西
-- **不只看"做了什么"，更看"怎么做的"** —— 分析聚焦于你的请求质量、错误恢复习惯和战略思维，而不只是产出数量
-- **感知工作区类型** —— 等级系统会根据你实际在做的事（编码、调研、规划或自动化）自适应
-- **六个维度，而非一个分数** —— DECOMP、VERIFY、ORCH、FAIL、CTX、META 各自独立测量，让你精确知道下一步该提升哪项能力
+- **不只看"做了什么"，更看"怎么做的"** —— 看的不是产出数量，而是你如何与 Claude 合作、把哪些事交给了它
+- **按"交出去多少"划分的五个等级** —— 从交代一次、给什么就收什么，到让重复的工作自己运转。没有总分，也没有排名
+- **等级高不一定就是正确答案** —— 简单的事简单交代，就是做得好。如果小事用了繁重的方法，它会告诉你更简单的做法
+- **跟上现在的 Claude Code** —— 辅导反映 Claude Code 目前推荐的用法，每次生成成长报告时都会检查更新
+- **按工作区类型讲解** —— 等级标准对所有人都一样。你在做编码、调研、规划还是自动化，只用来决定讲解哪些反模式和概念
 - **纵向追踪** —— 每份成长报告都会更新 `TIMELINE.md`，让你看到跨越数月的进步，而不只是单次会话
 - **对非开发者友好** —— 用比喻讲解的平实辅导，没有术语门槛
 
@@ -73,14 +75,15 @@ Claude Code conversation logs (~/.claude/projects/)
                     v
      Readable Markdown files (~/vibe-sunsang/conversations/)
                     |
-                    | 6-axis analysis
-                    | (DECOMP / VERIFY / ORCH / FAIL / CTX / META)
+                    | group conversations into pieces of work,
+                    | find what you handed over in your own words
                     v
      Mentoring session  ←→  Growth report  ←→  Concept learning
                     |
-                    | Fit Score  ×  workspace-type weights
+                    | a script checks the quotes are really yours
+                    | and works out the level
                     v
-     Level judgment: L1.0 – L7.0 (0.5-step increments)
+     Usage level: 1 – 5
                     |
                     v
      TIMELINE.md (longitudinal growth tracking)
@@ -114,16 +117,16 @@ Claude Code conversation logs (~/.claude/projects/)
 
 ### 导师辅导 (`멘토링`)
 
-四种辅导模式，各自聚焦不同的能力维度：
+四种辅导模式：
 
-| 模式 | 触发语 | 作用 | 核心轴 |
-|------|--------|------|--------|
-| **A —— 请求质量** | "요청 코칭해줘" | 按清晰度和上下文给你的提示词打 A–D 等级 | DECOMP + CTX |
-| **B —— 反模式诊断** | "뭘 잘못하고 있는지" | 结合具体案例和改进策略，检测坏习惯 | FAIL + VERIFY |
-| **C —— 概念学习** | "이게 뭐야" | 用平实语言讲解你最近会话中出现的概念 | META |
-| **D —— 全面辅导**（默认） | "멘토링해줘" | 完整的 6 轴体检、等级判定和行动计划 | 全部 6 轴 |
+| 模式 | 触发语 | 作用 |
+|------|--------|------|
+| **A —— 请求辅导** | "요청 코칭해줘" | 查看你提过的请求，给出更清楚的说法 |
+| **B —— 习惯诊断** | "뭘 잘못하고 있는지" | 从你实际说过的话里找出值得改变的习惯，并告诉你可以换成怎样的做法 |
+| **C —— 概念学习** | "이게 뭐야" | 用平实语言讲解你最近会话中出现的概念 |
+| **D —— 全面辅导**（默认） | "멘토링해줘" | 整体查看你最近做的事，告诉你使用等级、做得好的地方和接下来可以试的事 |
 
-模式 D 会输出文本雷达图和三步行动计划：现在就做的一件事、本周做的一件事、一个月内完成的一件事。
+模式 D 会给出三步行动计划：现在就做的一件事、本周做的一件事、一个月内完成的一件事。如果现在的做法已经适合这件工作，它会告诉你保持这样就好。
 
 辅导结果可保存到 `~/vibe-sunsang/exports/mentor-YYYY-MM-DD.md`。
 
@@ -131,7 +134,7 @@ Claude Code conversation logs (~/.claude/projects/)
 
 ### 成长报告 (`성장`)
 
-把分析委托给专用的 `growth-analyst` 子智能体，保持主上下文轻量。该智能体读取你的会话文件，为全部六个维度打分，并写出完整报告。
+把分析委托给专用的 `growth-analyst` 子智能体，保持主上下文轻量。该智能体读取你的会话文件，从你自己说过的话里找出你把什么交给了 Claude，并写出报告。脚本会核对引用的话是否真的出自你，然后计算等级。
 
 **时间范围选项：**
 
@@ -144,15 +147,14 @@ Claude Code conversation logs (~/.claude/projects/)
 
 **报告内容包括：**
 
-1. 基础统计 —— 会话数、消息数、token 用量
-2. 带分数与权重的 6 轴技术维度分析
-3. 文本雷达图
-4. 门槛条件达成状态表（进入下一等级的要求）
-5. 反模式检测（按你的工作区类型校准）
-6. 与以往所有报告的纵向对比
-7. 带进度条的等级卡片
-8. 升级时的晋级消息（L4→L5 有特别的"80% 之墙"事件）
-9. `TIMELINE.md` 自动更新
+1. 使用等级和加分 —— 可看的工作还不多时，会标注为"暂定"
+2. 接下来可以试的事（最多三件）—— 把你说过的话和可以改成的说法并排列出
+3. 做得好的选择 —— 简单的事简单交代也算在内
+4. 每件工作交出去了什么，以及作为证据的你的原话
+5. 与以往用同一标准生成的报告对比
+6. 与你的工作相关的 Claude Code 更新（有才列出）
+7. 仅凭记录无法知道的事 —— 例如你用眼睛确认过的结果
+8. `TIMELINE.md` 自动更新
 
 ---
 
@@ -162,64 +164,41 @@ Claude Code conversation logs (~/.claude/projects/)
 
 | 主题 | 说明 |
 |------|------|
-| 等级系统 | 7 级成长体系（0.5 级递增）及各等级的含义 |
-| 六个轴 | DECOMP、VERIFY、ORCH、FAIL、CTX、META 的定义与示例 |
-| 工作区类型 | Builder / Explorer / Designer / Operator 对你的分析意味着什么 |
+| 使用等级 | 五个等级及各自的含义 |
+| 目前推荐的用法 | Claude Code 目前推荐的用法，以及什么时候不需要用 |
+| 工作区类型 | Builder / Explorer / Designer / Operator 的含义，以及各类型对应的反模式和概念 |
 | 反模式 | 按工作区类型校准的、需要警惕的坏习惯 |
 | 请求质量 | 如何写出更好的提示词 |
-| 成长指标 | Fit Score 公式、门槛条件、类型专属权重 |
 
 ---
 
-## 等级系统
+## 使用等级
 
-### 6 个技术维度
+等级只看一个问题：**你能把多少事交给 Claude？**
 
-| 代码 | 维度 | 一句话定义 |
-|------|------|-----------|
-| **DECOMP** | 任务分解 | 把复杂请求拆成 AI 能处理的单元 |
-| **VERIFY** | 验证策略 | 批判性地审查 AI 输出，而不是照单全收 |
-| **ORCH** | 编排 | 组合工具、智能体与工作流 |
-| **FAIL** | 失败恢复 | 诊断错误并找到替代方案 |
-| **CTX** | 上下文管理 | 向 AI 提供背景、约束与目标 |
-| **META** | 元认知 | 觉察并战略性地调整自己的 AI 使用模式 |
+**1** 直接交代（시키기）· **2** 看过再改（보고 고치기）· **3** 连检查也交出去（확인까지 맡기기）· **4** 整件事交到底（끝까지 맡기기）· **5** 让它自己运转（알아서 돌게 하기）
 
-### 工作区类型与权重
+括号里是报告中实际显示的名称。只有你自己说过的话才算证据。完整标准见 [levels.md](skills/vibe-sunsang-knowledge/references/common/levels.md)（韩语）。
 
-分析权重会随你实际在做的事而变化：
+### 等级高不一定就是正确答案
 
-| 维度 | Builder | Explorer | Designer | Operator |
-|------|---------|----------|----------|----------|
-| DECOMP | **25%** | 15% | 20% | 15% |
-| VERIFY | **25%** | 15% | 15% | 20% |
-| ORCH | 15% | 10% | 10% | **25%** |
-| FAIL | 15% | **20%** | 10% | **20%** |
-| CTX | 10% | **20%** | **25%** | 10% |
-| META | 10% | **20%** | **20%** | 10% |
+- 等级表示你能做到的范围，并不是说每件事都该按 5 级来做
+- 简单的事简单交代，就是做得好，不会因此降低等级
+- 仅仅用了 `/goal` 或 `/loop` 之类的功能，等级不会因此上升
+- 目标、重复与定时、多个智能体用得合适时，等级旁边会显示加分（最多 +3）。不用也不会扣分
 
-### 7 级成长体系（按工作区类型）
+### 跟随目前推荐的用法
 
-| 等级 | Builder | Explorer | Designer | Operator |
-|------|---------|----------|----------|----------|
-| L1 | Observer | Asker | Dreamer | User |
-| L2 | Tinkerer | Curious | Sketcher | Repeater |
-| L3 | Collaborator | Digger | Shaper | Optimizer |
-| L4 | Pilot | Investigator | Planner | Builder |
-| L5 | Architect | Analyst | Strategist | Engineer |
-| L6 | Conductor | Synthesizer | Director | Orchestrator |
-| L7 | Forgemaster | Scholar | Visionary | Automator |
+辅导反映 Claude Code 目前推荐的用法。这些用法连同最后确认的日期一起收录在 [feature-map.md](skills/vibe-sunsang-knowledge/references/common/feature-map.md)（韩语）中。每次生成成长报告时，都会检查此后是否有更新，并且只告诉你与你的工作相关的部分。如果无法检查，报告会写明所用的是哪一天的说明。
 
-等级在内部精确到小数点后两位，展示时按 0.5 级取整。判定标准不是"你能不能做到"，而是"你是否始终如一地这样做"。
+### 工作区类型
 
-### 门槛条件
+Builder（编码）、Explorer（调研与学习）、Designer（规划）、Operator（自动化）不影响等级，只用来决定讲解哪些反模式和概念。
 
-| 门槛 | 要求 |
-|------|------|
-| L3 | 上下文具体性比率 > 0.5 |
-| L4 | 验证比率 > 0.15 且修正比率 > 0.05 |
-| L5 | 工具多样性 > 8（或使用过编排工具）且战略性比率 > 0.05 |
-| L6 | 具备多智能体经验 |
-| L7 | 通过 L6 门槛 + 有外部贡献的证据 |
+### 局限
+
+- 这套标准用于辅导。目前还没有实验在非开发者身上直接确认过它的效果，请不要用它来评价或比较他人
+- 用以前的 7 级标准生成的报告会原样保留，但不会与新等级比较
 
 ---
 
@@ -256,7 +235,7 @@ Claude Code conversation logs (~/.claude/projects/)
 │   └── INDEX.md              ← full project index
 ├── exports/                  ← growth reports, mentor session saves
 └── growth-log/
-    ├── TIMELINE.md           ← level and 6-axis history across all reports
+    ├── TIMELINE.md           ← usage level history across all reports
     └── weekly/               ← weekly retrospective notes
 ```
 
