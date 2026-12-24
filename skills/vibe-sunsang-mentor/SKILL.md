@@ -41,10 +41,11 @@ description: AI-collaboration mentoring — coaches users on request quality, an
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ensure_workspace.py" 2>/dev/null || python "${CLAUDE_PLUGIN_ROOT}/scripts/ensure_workspace.py"
 ```
 
-`STATUS ...  CONFIG <present|absent>  RULES <ok|old>` 마지막 줄로 분기:
+`STATUS ...  CONFIG <present|absent>  RULES <ok|old>  GIT <ok|tracked>` 마지막 줄로 분기:
 - `v1_migrated` → "이전 버전 데이터를 새 구조로 옮겼어요." 한 줄 안내 후 계속.
 - `CONFIG absent` (fresh) → "처음이시네요 — 바로 준비할게요!" 후 **vibe-sunsang-onboard로 넘긴다**. 종료하지 말 것.
 - `RULES old` → 폴더의 `CLAUDE.md`에 없어진 옛 평가 기준이 남아 새 기준과 부딪친다. 같은 스크립트를 `--refresh-rules`로 한 번 더 돌린다(원본을 `CLAUDE.md.bak`으로 남기고 새 안내로 바꾼다). 백업에 사용자가 직접 덧붙인 내용이 있으면 새 파일에 옮긴다. "폴더 안내를 새 기준으로 바꿨어요. 예전 것은 CLAUDE.md.bak에 있어요." 한 줄만 알리고 계속한다.
+- `GIT tracked` → 대화 파일이 이미 git에 기록돼 있다. 원격 저장소에 올리면 대화 속 키나 연락처가 함께 나갈 수 있다. "대화 파일이 git에 기록돼 있어요. 다른 곳에 올리기 전에 정리하는 게 좋아요. 도와드릴까요?"라고 알리고, 허락 없이 지우거나 기록을 고치지 않는다.
 - 그 외 → 계속.
 
 그리고 **증분 변환을 자동 선행**한다(별도 `변환` 실행 불필요, 이어서 진행한 대화까지 반영):

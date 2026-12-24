@@ -67,17 +67,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ensure_workspace.py" 2>/dev/null || pytho
 - `RULES ok` → "기존 CLAUDE.md를 유지합니다."
 - `RULES old` → 폴더의 `CLAUDE.md`에 없어진 옛 평가 기준이 남아 새 기준과 부딪친다. 같은 스크립트를 `--refresh-rules`로 한 번 더 돌린다(원본을 `CLAUDE.md.bak`으로 남기고 새 안내로 바꾼다). 백업에 사용자가 직접 덧붙인 내용이 있으면 새 파일에 옮긴다. "폴더 안내를 새 기준으로 바꿨어요. 예전 것은 CLAUDE.md.bak에 있어요." 한 줄만 알리고 계속한다.
 
-**.gitignore 생성:**
+**.gitignore:**
 
-`$HOME/vibe-sunsang/.gitignore`가 없으면 생성:
-
-```
-# Large conversation files
-conversations/**/*.md
-!conversations/INDEX.md
-```
-
-이미 있으면 건너뛴다.
+Step 0의 `ensure_workspace.py`가 `conversations/`, `exports/`, `growth-log/`, `config/`를 `.gitignore`에 넣는다. 개인 대화가 들어 있는 폴더라서다. 따로 만들지 않고, 넣어 둔 줄을 빼지 않는다. Step 0 출력이 `GIT tracked`이면 "대화 파일이 이미 git에 기록돼 있어요. 다른 곳에 올리기 전에 정리하는 게 좋아요."라고 알리고, 허락 없이 지우지 않는다.
 
 **git init:**
 

@@ -20,6 +20,9 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from convert_sessions import SCHEMA_VERSION  # noqa: E402
+
 
 def parse_frontmatter(md_path: Path) -> dict:
     """md 파일 상단 --- ... --- 프론트매터를 얕게 파싱."""
@@ -52,13 +55,21 @@ def to_dt(s: str):
     return None
 
 
-def collect_sessions(conv_dir: Path) -> list:
-    """conversations/*/*.md 세션들의 (path, start, end, project, messages) 수집."""
-    out = []
+def collect_sessions(conv_dir: Path, with_old_count: bool = False):
+    """사람이 대화한 세션만 모은다.
+
+    프로그램이 돌린 기록과 사람 말이 없는 기록은 뺀다. 사람 말을 구분하지 못하는 옛 형식도 빼고 수만 센다.
+    """
+    out, old = [], 0
     for md in sorted(conv_dir.glob("*/*.md")):
         if md.name == "INDEX.md":
             continue
         fm = parse_frontmatter(md)
+        if fm.get("schema") != str(SCHEMA_VERSION):
+            old += 1
+            continue
+        if fm.get("automated") == "true" or fm.get("human_turn_count", "0") == "0":
+            continue
         start = to_dt(fm.get("start") or fm.get("date", ""))
         end = to_dt(fm.get("end") or fm.get("start") or fm.get("date", ""))
         out.append({
@@ -67,14 +78,15 @@ def collect_sessions(conv_dir: Path) -> list:
             "start": start,
             "end": end,
             "messages": int(fm.get("messages", "0") or 0),
+            "marked": fm.get("origin_marked") == "true",
         })
-    return out
+    return (out, old) if with_old_count else out
 
 
 def load_state(state_file: Path) -> dict:
     if state_file.exists():
         try:
-            return json.load(open(state_file, encoding="utf-8"))
+            return json.loads(state_file.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             pass
     return {}

@@ -16,7 +16,7 @@ SKILL.md의 JSON 예시는 Claude Code용(`question`·`header`·`label`·`descri
 
 ## 대화 기록 변환기 고르기 (분기)
 
-바선생이 읽는 원본이 다르다. 스크립트가 만드는 Markdown(프론트매터·파일 구조)은 같아서 `analysis_scope.py`·`usage_level.py`·성장·멘토 스킬은 그대로 쓴다.
+바선생이 읽는 원본이 다르다. 스크립트가 만드는 Markdown(프론트매터·파일 구조)은 같아서 `analysis_scope.py`·`pack_records.py`·`usage_level.py`·성장·멘토 스킬은 그대로 쓴다.
 
 - Claude Code(기본): `scripts/convert_sessions.py` — 원본 `~/.claude/projects/**/*.jsonl`.
 - Codex: `scripts/convert_codex_rollout.py` — 원본 `<codex 홈>/sessions/**/*.jsonl`(rollout).
@@ -32,6 +32,6 @@ SKILL.md의 JSON 예시는 Claude Code용(`question`·`header`·`label`·`descri
 
 ## Codex에 없는 도구
 
-- `Task`/`Agent`(성장 스킬의 `vibe-sunsang:growth-analyst` 위임): `agents/growth-analyst.md`는 Codex가 읽지 않는다. `spawn_agent`가 있으면 그 에이전트에게 "`<플러그인 루트>/agents/growth-analyst.md`의 본문(frontmatter 제외)을 읽고 따르라"와 SKILL.md가 넘기는 입력을 준다. 없으면 이 스킬이 같은 파일을 읽고 직접 분석한다. 결과물은 같다.
+- `Task`/`Agent`(성장 스킬의 `vibe-sunsang:growth-analyst` 위임): `agents/growth-analyst.md`는 Codex가 읽지 않는다. `spawn_agent`가 있으면 그 에이전트에게 "`<플러그인 루트>/agents/growth-analyst.md`의 본문(frontmatter 제외)을 읽고 따르라"와 SKILL.md가 넘기는 입력을 준다. 없으면 이 스킬이 같은 파일을 읽고 직접 분석한다. 묶음이 여러 개면 묶음마다 `spawn_agent`를 띄우고, 없으면 묶음을 하나씩 차례로 읽어 `evidence-NN.json`을 만든 뒤 합친다. 결과물은 같다.
 - `Skill`/다른 스킬 호출: `skills/<이름>/SKILL.md`를 열어 그 절차를 따른다.
 - 첫 실행 설정(`setup/setup.sh`)은 Claude Code 전용이다. Codex에서는 실행해도 아무것도 하지 않으며, 별도 질문도 하지 않는다.

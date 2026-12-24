@@ -27,6 +27,10 @@ _MIDTURN = re.compile(
     r"(?:\n\s*This is how Claude Code surfaces messages.*|\n\s*IMPORTANT: .*)?\Z",
     re.S,
 )
+# Paseo에서 다른 에이전트가 보낸 지시와 완료 알림. 사람 표시 없이 user 줄로 들어온다.
+_FROM_AGENT = re.compile(r"<paseo-message\b[^>]*\bsource-agent-id=")
+# 음성 통화로 한 말 앞에 붙는 안내문. 벗기고 사람 말만 남긴다.
+_VOICE = re.compile(r"^\s*Spoken on a voice call\b[^:\n]{0,120}:\s*")
 _AUTO_PREFIX = (
     "[SYSTEM", "[Request interrupted", "Caveat:", "Base directory for this skill",
     "Stop hook feedback", "This session is being continued from a previous conversation",
@@ -51,6 +55,7 @@ def clean(text: str) -> str:
     mid = _MIDTURN.match(text)
     if mid:
         text = mid.group(1)
+    text = _VOICE.sub("", text)
     if text.lstrip().startswith(_AUTO_PREFIX):
         return ""
     name = args = ""
@@ -112,6 +117,8 @@ def classify(entry: dict):
     if kind and kind != "human":
         return "auto", ""
     if source == "suggestion_accepted":  # AI가 제안한 다음 문장을 고른 것
+        return "auto", ""
+    if kind != "human" and _FROM_AGENT.search(raw):
         return "auto", ""
     said = clean(raw)
     if not said:

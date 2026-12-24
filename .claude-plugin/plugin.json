@@ -1,6 +1,6 @@
 {
   "name": "vibe-sunsang",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "AI mentor for people who do not code - reads your Claude Code and Codex conversations, shows which of 5 usage levels you are at (ask, review and fix, hand over the check, hand over the whole job, let it run on its own), and suggests the simplest Claude Code feature that fits your next task.",
   "author": {
     "name": "chulrolee"

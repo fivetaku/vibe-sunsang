@@ -12,6 +12,7 @@ AI는 "어떤 일에서 어떤 행동이 보였고, 그 증거가 되는 사람 
    "way": "맞음 | 과함 | 더 맡겨도 됨 | 판단 불가", "repeats": true}
  ],
  "standing": [{"kind": "boundary", "file": "~/.claude/CLAUDE.md", "quote": "미리 적어 둔 규칙 그대로"}],
+ "records": "<묶음 폴더>/manifest.json",   # session에 R001 같은 기록 번호를 쓸 때
  "previous_level": 3}   # 지난 v3 리포트의 "지금까지" 수준. 없으면 뺀다
 """
 
@@ -45,7 +46,8 @@ WAYS = ("맞음", "과함", "더 맡겨도 됨", "판단 불가")
 MIN_WORKS = 3      # 이보다 적으면 잠정
 CONFIRM_WORKS = 2  # 같은 수준이 일 몇 건에서 보여야 인정하나
 MIN_QUOTE = 6
-MIN_BONUS_QUOTE = 3  # "골로 해줘"처럼 짧은 말도 있다
+SHORT_QUOTE = 3    # "골로 해줘", "6시로 해", "수정하지마"처럼 짧아도 뜻이 분명한 행동에 쓴다
+SHORT_KINDS = ("trigger", "boundary", "limit", *BONUS_KINDS)
 
 
 def _norm(text: str) -> str:
@@ -88,6 +90,9 @@ def compute(data: dict) -> dict:
     previous = data.get("previous_level") or 0
     if previous not in (0, *NAMES):
         raise ValueError(f"previous_level 값 오류: {previous!r} (1~5)")
+    records = {}
+    if data.get("records"):
+        records = json.loads(Path(data["records"]).expanduser().read_text(encoding="utf-8"))["records"]
     standing = {}
     for e in data.get("standing", []):
         kind, quote = e.get("kind"), e.get("quote", "")
@@ -107,10 +112,11 @@ def compute(data: dict) -> dict:
         kinds = {}
         for e in w.get("evidence", []):
             kind, quote, sess = e.get("kind"), e.get("quote", ""), e.get("session", "")
+            sess = records.get(sess, sess)
             if kind not in KINDS and kind not in BONUS_KINDS:
                 raise ValueError(f"모르는 행동 이름: {kind!r} (가능: {', '.join([*KINDS, *BONUS_KINDS])})")
             q, why, new = _norm(quote), None, None
-            if len(q) < (MIN_QUOTE if kind in KINDS else MIN_BONUS_QUOTE):
+            if len(q) < (SHORT_QUOTE if kind in SHORT_KINDS else MIN_QUOTE):
                 why = "인용이 너무 짧음"
             else:
                 if sess not in cache:

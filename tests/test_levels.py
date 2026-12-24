@@ -1,7 +1,10 @@
 """사용 수준 v3 시험: python3 -m unittest discover -s tests"""
 
+import contextlib
+import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,6 +18,7 @@ import convert_codex_rollout  # noqa: E402
 import convert_sessions  # noqa: E402
 import ensure_workspace  # noqa: E402
 import human_text  # noqa: E402
+import pack_records  # noqa: E402
 import usage_level  # noqa: E402
 
 COMMON = ROOT / "skills" / "vibe-sunsang-knowledge" / "references" / "common"
@@ -63,6 +67,16 @@ class HumanText(unittest.TestCase):
         self.assertEqual(human_text.classify(card("10곳 다 차면 끝 (추천), 초안까지"))[1], "")
         self.assertEqual(human_text.classify(card("12곳까지만 봐줘")), ("human", "12곳까지만 봐줘"))
         self.assertEqual(human_text.classify(card("초안까지", annotations={"끝은?": {"notes": "보내지는 마"}}))[1], "보내지는 마")
+
+    def test_words_from_other_agents_are_not_human(self):
+        note = 'Agent 0cfa97d8 finished.\n<paseo-message kind="agent-notification" source-agent-id="0cfa97d8" event="finished"/>'
+        self.assertEqual(human_text.classify(user(note)), ("auto", ""))
+        # 사람이 그 글을 붙여 넣고 말을 보탠 것은 사람 말이다
+        self.assertEqual(human_text.classify(user("이거 왜 이래? " + note, origin={"kind": "human"}))[0], "human")
+
+    def test_voice_call_words_lose_the_preamble(self):
+        said = "Spoken on a voice call, by a caller who may not know of the latest messages above: 매출 정리해줘"
+        self.assertEqual(human_text.classify(user(said, origin={"kind": "human"})), ("human", "매출 정리해줘"))
 
     def test_midturn_words_are_found(self):
         e = {"type": "attachment", "attachment": {"type": "queued_command", "commandMode": "prompt",
@@ -136,7 +150,7 @@ class Level(unittest.TestCase):
 
     def record(self, name, *blocks, at="2026-12-01 09:00"):
         p = Path(self.dir.name) / f"{name}.md"
-        p.write_text("---\nschema: 3\n---\n\n" + "\n".join(f"## {r} ({at})\n\n{t}\n" for r, t in blocks),
+        p.write_text("---\nschema: 4\n---\n\n" + "\n".join(f"## {r} ({at})\n\n{t}\n" for r, t in blocks),
                      encoding="utf-8")
         return str(p)
 
@@ -191,6 +205,13 @@ class Level(unittest.TestCase):
         out = usage_level.compute({"works": [{"id": "x", "evidence": ev}]})
         self.assertEqual((out["works"][0]["level"], len(out["dropped_evidence"])), (1, 2))
 
+    def test_short_but_clear_words_count(self):
+        out = usage_level.compute({"works": [
+            self.work("a", [("trigger", "6시로 해"), ("boundary", "수정하지마"), ("limit", "3번만")]),
+            self.work("b", [("context", "진행해"), ("check_handed", "확인해")])]})
+        self.assertEqual([w["shown"] for w in out["works"]], [["boundary", "limit", "trigger"], []])
+        self.assertEqual({d["reason"] for d in out["dropped_evidence"]}, {"인용이 너무 짧음"})
+
     def test_repeated_words_from_continued_talk_count_once(self):
         q = [("check_handed", "엑셀 합계랑 맞춰 봐줘")]
         out = usage_level.compute({"works": [self.work("a", q), self.work("b", q)]})
@@ -244,6 +265,141 @@ class Level(unittest.TestCase):
                     {"works": [{"id": "a", "way": "좋음"}]}, {}):
             with self.assertRaises(ValueError):
                 usage_level.compute(bad)
+
+
+class Packs(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.conv = Path(self.dir.name) / "conversations"
+
+    def md(self, name, blocks, project="p", schema=convert_sessions.SCHEMA_VERSION, automated="false"):
+        path = self.conv / project / f"{name}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        times = [at for _, at, _ in blocks]
+        said = sum(r == "User" for r, _, _ in blocks)
+        path.write_text(f"---\nproject: {project}\nstart: {times[0]}\nend: {times[-1]}\nschema: {schema}\n"
+                        f"human_turn_count: {said}\norigin_marked: true\nautomated: {automated}\n---\n\n"
+                        + "\n".join(f"## {r} ({at})\n\n{t}\n" for r, at, t in blocks), encoding="utf-8")
+        return path
+
+    def run_pack(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = pack_records.main([*args, "--conversations-dir", str(self.conv),
+                                      "--state-file", str(Path(self.dir.name) / "state.json")])
+        self.assertEqual(code, 0)
+        words = out.getvalue().split()
+        got = dict(zip(words[::2], words[1::2]))
+        folder = Path(got["DIR"])
+        self.addCleanup(lambda: folder.exists() and pack_records.shutil.rmtree(folder))
+        return got, folder, "\n".join(p.read_text(encoding="utf-8") for p in sorted(folder.glob("pack-*.txt")))
+
+    def test_only_what_people_said_once_and_masked(self):
+        first = [("Assistant", "2026-12-01 09:00", "견적을 볼까요?"), ("User", "2026-12-01 09:01", "사장님이 볼 거야")]
+        self.md("a", first)
+        self.md("b", [*first, ("User", "2026-12-02 09:00", "010-1234-5678로 보내지는 마. 키는 sk-" + "a1" * 12)])
+        self.md("c", [("User", "2026-12-01 09:00", "프로그램이 돌린 것")], automated="true")
+        self.md("d", [("User", "2026-12-01 09:00", "옛 형식")], schema=2)
+        got, folder, text = self.run_pack("--all")
+        self.assertEqual((got["PACKS"], got["RECORDS"], got["SAID"], got["OLD"]), ("1", "2", "2", "1"))
+        self.assertEqual(text.count("사장님이 볼 거야"), 1)
+        self.assertIn("[가림]로 보내지는 마. 키는 [가림]", text)
+        self.assertNotIn("1234", text)
+        for word in ("프로그램이 돌린 것", "옛 형식"):
+            self.assertNotIn(word, text)
+        self.assertEqual(folder.stat().st_mode & 0o077, 0)
+
+    def test_mask_works_next_to_korean_and_leaves_plain_words(self):
+        for secret in ("01012345678", "+82 10-1234-5678", "a.b@site.co.kr", "ghp_" + "a1" * 12, "f0" * 20, "Ab1" * 13):
+            self.assertEqual(pack_records.mask(f"이거{secret}로 해줘"), "이거[가림]로 해줘", secret)
+        plain = "2026-12-24 견적 1,200,000원, /goal 상품 30개, 3f2a9c1 커밋, 파일 2026-12-01_a1b2c3d4.md"
+        self.assertEqual(pack_records.mask(plain), plain)
+
+    def test_new_takes_only_words_after_last_review(self):
+        (Path(self.dir.name) / "state.json").write_text('{"last_analyzed_at": "2026-12-01 12:00"}', encoding="utf-8")
+        self.md("a", [("User", "2026-12-01 09:00", "지난번에 본 말"), ("User", "2026-12-02 09:00", "새로 한 말")])
+        got, _, text = self.run_pack("--new")
+        self.assertEqual(got["SAID"], "1")
+        self.assertNotIn("지난번에 본 말", text)
+
+    def test_large_history_is_split_without_losing_words(self):
+        for i in range(6):
+            self.md(f"s{i}", [("User", f"2026-12-0{i + 1} 09:{m:02d}", f"말{i}-{m} " + "가" * 900) for m in range(30)],
+                    project=f"p{i % 2}")
+        got, folder, text = self.run_pack("--all")
+        sizes = [len(p.read_text(encoding="utf-8")) for p in folder.glob("pack-*.txt")]
+        self.assertGreater(len(sizes), 2)
+        self.assertLess(max(sizes), pack_records.LIMIT * 1.1)
+        self.assertEqual(len(set(re.findall(r"말\d-\d+", text))), 180)
+
+    def test_record_number_works_in_level_input(self):
+        self.md("a", [("User", "2026-12-01 09:00", "내가 준 엑셀 합계랑 맞춰 봐줘")])
+        _, folder, text = self.run_pack("--all")
+        self.assertIn("######## 기록 R001", text)
+        out = usage_level.compute({"records": str(folder / "manifest.json"), "works": [{"id": "w", "evidence": [
+            {"kind": "check_handed", "session": "R001", "quote": "엑셀 합계랑 맞춰 봐줘"}]}]})
+        self.assertEqual((out["works"][0]["level"], out["dropped_evidence"]), (3, []))
+
+    def test_clean_removes_only_its_own_folder(self):
+        self.md("a", [("User", "2026-12-01 09:00", "안녕하세요 반가워요")])
+        _, folder, _ = self.run_pack("--all")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(pack_records.main(["--clean", self.dir.name]), 2)
+            self.assertEqual(pack_records.main(["--clean", str(folder)]), 0)
+        self.assertTrue(self.conv.exists())
+        self.assertFalse(folder.exists())
+
+
+class PrivateFolders(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.base = Path(self.dir.name)
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.base), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                              capture_output=True, text=True, check=True).stdout
+
+    def write(self, rel, text="x"):
+        p = self.base / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+    def test_moved_conversations_stay_out_of_git(self):
+        self.git("init", "-q")
+        self.write(".gitignore", "40-conversations/*\n90-exports/*")
+        for rel in ("40-conversations/p/a.md", "90-exports/r.md", "30-growth-log/TIMELINE.md", "10-scripts/project_names.json"):
+            self.write(rel)
+        self.assertEqual(ensure_workspace.ensure(self.base)["status"], "v1_migrated")
+        self.assertTrue((self.base / "conversations/p/a.md").exists())
+        seen = self.git("status", "--porcelain", "-uall")
+        for d in ensure_workspace.PRIVATE_DIRS:
+            self.assertNotIn(f"?? {d}/", seen)
+        before = (self.base / ".gitignore").read_text(encoding="utf-8")
+        self.assertTrue(before.startswith("40-conversations/*\n90-exports/*\n"))
+        ensure_workspace.ensure(self.base)
+        self.assertEqual((self.base / ".gitignore").read_text(encoding="utf-8"), before)  # 두 번 넣지 않는다
+
+    def test_folders_already_kept_in_git_are_left_alone(self):
+        self.git("init", "-q")
+        self.write("exports/r.md")
+        self.write(".gitignore", "conversations/**/*.md\n!conversations/INDEX.md\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        out = ensure_workspace.ensure(self.base)
+        lines = (self.base / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(out["git_tracked"], ["exports"])
+        self.assertNotIn("exports/", lines)
+        self.assertEqual(lines[:2], ["conversations/**/*.md", "!conversations/INDEX.md"])
+
+    def test_tracked_conversations_are_reported(self):
+        self.git("init", "-q")
+        self.write("conversations/p/a.md")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        self.assertEqual(ensure_workspace.ensure(self.base)["git_tracked"], ["conversations"])
+        self.assertTrue((self.base / "conversations/p/a.md").exists())
 
 
 class Documents(unittest.TestCase):

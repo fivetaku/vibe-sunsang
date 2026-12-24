@@ -38,11 +38,12 @@ description: Growth report generator — reads the user's own words in Claude Co
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ensure_workspace.py" 2>/dev/null || python "${CLAUDE_PLUGIN_ROOT}/scripts/ensure_workspace.py"
 ```
 
-출력 마지막 줄 `STATUS ...  CONFIG <present|absent>  RULES <ok|old>`로 분기:
+출력 마지막 줄 `STATUS ...  CONFIG <present|absent>  RULES <ok|old>  GIT <ok|tracked>`로 분기:
 
 - `v1_migrated` → "이전 버전 데이터를 새 구조로 옮겼어요." 한 줄 안내 후 계속.
 - `CONFIG absent` (fresh) → "처음이시네요 — 바로 준비할게요!" 후 **vibe-sunsang-onboard로 넘긴다**. 여기서 종료하지 말 것.
 - `RULES old` → 폴더의 `CLAUDE.md`에 없어진 옛 평가 기준이 남아 새 기준과 부딪친다. 같은 스크립트를 `--refresh-rules`로 한 번 더 돌린다(원본을 `CLAUDE.md.bak`으로 남기고 새 안내로 바꾼다). 백업에 사용자가 직접 덧붙인 내용이 있으면 새 파일에 옮긴다. "폴더 안내를 새 기준으로 바꿨어요. 예전 것은 CLAUDE.md.bak에 있어요." 한 줄만 알리고 계속한다.
+- `GIT tracked` → 대화 파일이 이미 git에 기록돼 있다. 원격 저장소에 올리면 대화 속 키나 연락처가 함께 나갈 수 있다. "대화 파일이 git에 기록돼 있어요. 다른 곳에 올리기 전에 정리하는 게 좋아요. 도와드릴까요?"라고 알리고, 허락 없이 지우거나 기록을 고치지 않는다.
 - 그 외 → 다음 단계.
 
 ### Step 1: 증분 변환 (항상 자동 선행)
@@ -64,7 +65,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new 2>/dev/null || p
 마지막 줄 `SUMMARY total=.. matched=.. new=.. continued=.. watermark=..`를 읽는다.
 
 - `watermark=none`(첫 리뷰)이거나 사용자가 명시적으로 범위를 말한 경우 → 아래 AskUserQuestion으로 범위를 고르게 한다.
-- 그 외 → "지난 리뷰({watermark}) 이후 **새 세션 {new}개, 이어서 진행한 세션 {continued}개**가 있어요. 이걸 바로 분석할까요, 아니면 다른 범위로 볼까요?" 라고 안내한 뒤, 사용자가 다른 범위를 원하지 않으면 **증분 범위(analysis_scope가 출력한 md 경로 목록)를 그대로 분석 대상으로 삼는다.** `matched=0`이면 "지난 리뷰 이후 새로 이어간 대화가 없어요. 전체 기간으로 볼까요?"로 안내.
+- 그 외 → "지난 리뷰({watermark}) 이후 **새 세션 {new}개, 이어서 진행한 세션 {continued}개**가 있어요. 이걸 바로 분석할까요, 아니면 다른 범위로 볼까요?" 라고 안내한 뒤, 사용자가 다른 범위를 원하지 않으면 **증분 범위를 그대로 분석 대상으로 삼는다.** `matched=0`이면 "지난 리뷰 이후 새로 이어간 대화가 없어요. 전체 기간으로 볼까요?"로 안내.
 
 **사용자가 다른 범위를 원하거나 첫 리뷰면 EXECUTE:** 아래 JSON으로 AskUserQuestion 도구를 즉시 호출한다:
 
@@ -96,9 +97,44 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new 2>/dev/null || p
 
 유형은 참고할 안티패턴 문서를 고르는 데만 쓴다. 수준은 어느 유형이든 같은 기준으로 본다.
 
-### Step 4: Subagent 위임
+### Step 4: 묶음 만들기
 
-사용자에게 진행 상황을 알린 후, `vibe-sunsang:growth-analyst` 에이전트를 spawn합니다:
+고른 범위에서 사람 말만 추려 읽을 만한 크기로 나눈다. 자동 기록은 빠지고 키와 연락처는 가려진다.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pack_records.py" <범위> 2>/dev/null || python "${CLAUDE_PLUGIN_ROOT}/scripts/pack_records.py" <범위>
+```
+
+| 범위 | 인자 |
+|---|---|
+| 지난 리뷰 이후 | `--new` |
+| 이번 주 / 최근 2주 / 이번 달 | `--window-days 7` / `14` / `30` |
+| 특정 프로젝트 | `--all --project <conversations 아래 폴더 이름>` |
+| 전체 | `--all` |
+
+마지막 줄 `PACKS n  RECORDS r  SAID u  MARKED m  OLD k  DIR <묶음 폴더>`를 읽는다.
+
+- `RECORDS 0` → "이 기간에는 직접 나눈 대화가 없어요. 범위를 넓혀 볼까요?"라고 묻는다.
+- `PACKS`가 20을 넘으면 "대화가 많아 시간이 꽤 걸려요. 최근 2주로 줄여 볼까요?"라고 한 번 묻는다.
+
+### Step 5: Subagent 위임
+
+사용자에게 진행 상황을 알린 후, `vibe-sunsang:growth-analyst` 에이전트를 spawn합니다.
+
+**묶음이 2개 이상이면 먼저 나눠 읽힌다.** 묶음마다 하나씩, 한 메시지에서 함께 띄운다(한 번에 8개까지). 모두 끝나면 아래의 리포트 위임을 한 번 한다. 묶음이 1개면 바로 리포트 위임으로 간다.
+
+```
+Task(
+  subagent_type="vibe-sunsang:growth-analyst",
+  model="sonnet",
+  prompt="맡은 묶음: pack-NN.txt.
+         묶음 폴더: [DIR].
+         공통 지식 경로({common}): ${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/.",
+  description="대화 묶음 NN 읽기"
+)
+```
+
+**리포트 위임:**
 
 **진행 메시지 (spawn 전 반드시 출력):**
 > "성장 리포트를 만들고 있어요. 대화 기록에서 어떤 일을 어디까지 맡기셨는지 읽는 중이니 잠시만 기다려 주세요..."
@@ -108,7 +144,7 @@ Task(
   subagent_type="vibe-sunsang:growth-analyst",
   prompt="성장 리포트를 생성해주세요.
          범위: [파악한 범위].
-         세션 목록: [증분 분석이면 analysis_scope --new가 출력한 md 경로 목록을 그대로. 이 목록에 있는 세션만 읽는다. 다른 범위면 $HOME/vibe-sunsang/conversations/에서 범위에 드는 세션].
+         묶음 폴더: [DIR]. [묶음이 2개 이상이면: 증거 합치기.] 대화 [r]개, 사람 말 표시가 있는 것 [m]개.
          워크스페이스 유형: [workspace_types.json에서 파악한 유형 정보].
          공통 지식 경로({common}): ${CLAUDE_PLUGIN_ROOT}/skills/vibe-sunsang-knowledge/references/common/.
          저장 경로: $HOME/vibe-sunsang/exports/growth-report-YYYY-MM-DD.md.",
@@ -118,7 +154,7 @@ Task(
 
 **중요**: 위 다섯 가지만 넘긴다. 무엇을 증거로 보고 어떻게 계산하는지는 에이전트 문서에 있으니 프롬프트에 다시 쓰지 않는다.
 
-### Step 5: 결과 전달
+### Step 6: 결과 전달
 
 서브에이전트가 반환한 결과를 아래 순서로 전달합니다:
 
@@ -134,15 +170,15 @@ Task(
 
 메인 컨텍스트에는 **요약만** 남기고, 상세 분석은 리포트 파일을 참조하도록 안내합니다.
 
-### Step 6: 타임라인 확인
+### Step 7: 타임라인 확인
 
 서브에이전트가 리포트를 저장한 후:
 
 1. `$HOME/vibe-sunsang/growth-log/TIMELINE.md`에 이번 리포트 줄이 더해졌는지 확인
 2. 없으면 직접 한 줄을 더한다. 표 모양은 `agents/growth-analyst.md`의 "지난 리포트와 이어 보기"를 따른다. 옛 기준의 표는 고치거나 지우지 않고, 그 아래 새 표에 적는다.
-3. 같은 기준(사용 수준 v3)의 지난 리포트가 있고 새로 보인 행동이 있을 때만, Step 5의 결과에 한 줄로 덧붙인다. 별도 요약 블록을 새로 만들지 않는다.
+3. 같은 기준(사용 수준 v3)의 지난 리포트가 있고 새로 보인 행동이 있을 때만, Step 6의 결과에 한 줄로 덧붙인다. 별도 요약 블록을 새로 만들지 않는다.
 
-### Step 7: 분석 워터마크 갱신
+### Step 8: 분석 워터마크 갱신과 정리
 
 리포트가 정상 저장되면 **반드시** 워터마크를 전진시켜, 다음 리뷰가 "이번에 본 것 이후"만 잡도록 한다:
 
@@ -150,12 +186,18 @@ Task(
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new --mark 2>/dev/null || python "${CLAUDE_PLUGIN_ROOT}/scripts/analysis_scope.py" --new --mark
 ```
 
+묶음 폴더에는 대화 내용이 들어 있으니 리포트를 저장한 뒤 지운다:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pack_records.py" --clean "<묶음 폴더>" 2>/dev/null || python "${CLAUDE_PLUGIN_ROOT}/scripts/pack_records.py" --clean "<묶음 폴더>"
+```
+
 > 리포트 저장에 실패했다면 갱신하지 않는다(다음 실행에서 다시 잡히도록). 사용자가 "전체" 등 임의 범위를 강제한 경우에도 워터마크는 최신 활동 기준으로 전진한다.
 
 ### Gotchas
 
-- 서브에이전트가 TIMELINE.md 업데이트에 실패할 수 있다. Step 6에서 반드시 확인하고 보완한다.
-- 첫 리포트면 "첫 리포트가 만들어졌어요. 다음 리포트부터 새로 해 본 것을 이어서 볼 수 있어요."라고 안내한다. 옛 기준의 리포트만 있는 경우는 Step 5의 안내를 쓴다.
+- 서브에이전트가 TIMELINE.md 업데이트에 실패할 수 있다. Step 7에서 반드시 확인하고 보완한다.
+- 첫 리포트면 "첫 리포트가 만들어졌어요. 다음 리포트부터 새로 해 본 것을 이어서 볼 수 있어요."라고 안내한다. 옛 기준의 리포트만 있는 경우는 Step 6의 안내를 쓴다.
 
 ### 에러 처리
 

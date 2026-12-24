@@ -20,10 +20,11 @@ sources: https://code.claude.com/docs/llms.txt, https://github.com/anthropics/cl
 |---|---|---|---|
 | 평범하게 부탁하기 | 짧은 일, 아직 둘러보거나 정하는 중일 때 | 끝날 때까지 여러 번 고쳐야 하는 큰일 | "이 글 두 문단으로 줄여줘" |
 | 나한테 질문하게 하기 | 뭘 원하는지 아직 분명하지 않을 때 | 이미 분명할 때 | "독서모임 신청 페이지를 만들고 싶은데 정리가 안 됐어. 기획서를 쓸 수 있을 때까지 질문해줘" |
+| 원하는 결과를 크게 말하기 | 할 일이 분명하고 Claude가 방법을 찾을 수 있을 때 | 순서 자체가 정해진 일(회사 절차, 법 서식) | "지난달 고객 문의에서 자주 나온 불만을 찾아 원인별로 정리해줘. 빠짐없이" |
 | 자료를 직접 건네기 | 이미 가진 파일, 화면, 원본이 있을 때 | | 화면 캡처를 붙이고 "이 부분이 이상해" |
 | 계획 먼저 보기(플랜 모드) | 방향이 틀리면 다시 하는 부담이 클 때 | 할 일이 분명하고 작을 때. 요즘은 필요하면 Claude가 먼저 권한다(2.1.345) | "아직 고치지 말고 뭘 어떤 순서로 바꿀지 보여줘" |
 
-근거: "when you're exploring rather than fixing something specific, a vague prompt ... is completely fine" ([모범 사례](https://code.claude.com/docs/en/best-practices))
+근거: "when you're exploring rather than fixing something specific, a vague prompt ... is completely fine" ([모범 사례](https://code.claude.com/docs/en/best-practices)), "just give Claude a high level prompt the way you would a coworker" ([Claude Code를 만든 Boris Cherny, 2026-12-23](https://x.com/bcherny/status/2135821793848156191))
 
 ### 확인을 넘기기 (3수준)
 
@@ -31,9 +32,10 @@ sources: https://code.claude.com/docs/llms.txt, https://github.com/anthropics/cl
 |---|---|---|---|
 | 맞는지 볼 기준 주기 | "다 됐다"고 했는데 덜 된 적이 있을 때 | 한눈에 맞는지 보이는 일 | "내가 준 엑셀 합계와 맞춰 보고 다르면 표시해줘" |
 | 증거를 보여 달라고 하기 | 지켜보지 않은 일을 받을 때 | | "실제로 열어 본 화면을 찍어서 보여줘" |
+| 확인 방법을 저장해 두기 | 같은 확인을 매번 말하고 있을 때 | 한 번 하고 말 일 | "이 확인 순서를 스킬로 저장해서 다음부터 끝낼 때마다 해줘" |
 | 만들지 않은 쪽에 검토시키기 | 중요한 결과를 새 눈으로 보고 싶을 때 | 지적을 전부 고칠 필요는 없다. 취향 지적은 뺀다 | "만드는 과정을 안 본 새 Claude에게 기획서와 비교해 빠진 것만 찾게 해줘" |
 
-근거: "Give Claude something it can run that comes back pass or fail." ([모범 사례](https://code.claude.com/docs/en/best-practices))
+근거: "Give Claude something it can run that comes back pass or fail." ([모범 사례](https://code.claude.com/docs/en/best-practices)), "Your results will be way better if Claude can verify its work." ([Boris Cherny, 2026-12-23](https://x.com/bcherny/status/2135821789733499201))
 
 ### 멈출 조건을 넘기기 (4수준)
 
@@ -93,11 +95,15 @@ sources: https://code.claude.com/docs/llms.txt, https://github.com/anthropics/cl
 | "중요!!", "절대"를 여러 번 쓰기 | 한 번만 평범하게 쓴다. 꼭 막아야 하면 "이건 못 하게 규칙으로 막아줘"라고 한다 |
 | 대화 공간을 아끼려고 자주 압축하기 | 저절로 정리된다. 주제가 바뀔 때만 새 대화를 연다 |
 | 더 좋은 답을 얻으려고 하위 에이전트 쓰기 | 그냥 시킨다. 새 눈으로 하는 검토는 여전히 도움이 된다 |
+| 할 일을 한 단계씩 전부 적어 주기 | 원하는 결과와 지킬 것만 말한다. 방법은 Claude가 찾는다 |
+| 늘 맡기던 크기로만 맡기기 | 가끔 한 단계 크게 부탁해 본다. 한 건 고치기 대신 "같은 문제를 모두 찾아 고쳐줘". 안 되면 한두 달 뒤에 다시 해 본다 |
 | 폴더 구조를 길게 설명하기 | Claude가 직접 읽는다. 파일에 없는 사정만 알려 준다 |
 | 귀찮아서 권한 확인을 모두 끄기 | 자동 모드를 쓴다 |
 
 ## 그대로 권하는 습관
 
+- 결과가 엇나가면 "Claude가 무엇을 알았으면 더 잘했을까"를 먼저 생각하고, 그 자료나 업무 도구(문서, 메신저, 일정)를 연결해 준다. ([Boris Cherny, 2026-12-23](https://x.com/bcherny/status/2135821795576156378))
+- 여러 번 말하게 되는 우리만의 원칙(누구를 위한 것인지, 말투, 조심할 것)은 문서로 적어 두고 읽게 한다.
 - 처음 1분은 지켜보고, 엇나가면 바로 멈춘다.
 - 같은 것을 두 번 고쳐도 틀리면, 배운 점을 담아 새 대화에서 다시 부탁한다.
 - 되풀이해서 틀리는 것은 그것만 고치지 말고 "앞으로도 지키게 적어 둬"라고 한다.

@@ -77,7 +77,7 @@ TOOL_FORMATTERS = {
 
 
 # 어떤 기능을 썼는지는 코칭 참고용으로만 남긴다. 수준 계산에는 쓰지 않는다.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 _FEATURE_TOOLS = {
     "Workflow": "워크플로", "EnterPlanMode": "플랜 모드", "ExitPlanMode": "플랜 모드",
     "CronCreate": "예약", "ScheduleWakeup": "반복(/loop)", "RemoteTrigger": "예약",
