@@ -520,10 +520,10 @@ def _has_current_schema(md_path: Path) -> bool:
     return False
 
 
-def _find_existing_output(output_dir: Path, short_id: str) -> Path | None:
-    for f in output_dir.glob(f"*_{short_id}.md"):
-        return f
-    return None
+def _existing_outputs(output_dir: Path) -> dict:
+    """이미 변환한 파일을 {세션 짧은 id: 경로}로 한 번에 모은다.
+    세션마다 폴더를 다시 훑으면 대화가 수천 개일 때 바뀐 것이 없어도 몇 분씩 걸린다."""
+    return {f.stem.split("_", 1)[1]: f for f in output_dir.glob("*_*.md")}
 
 
 def convert_project(
@@ -537,6 +537,7 @@ def convert_project(
     output_dir = output_base / project_name
     dir_created = False
 
+    outputs = {} if force else _existing_outputs(output_dir)
     converted = 0
     skipped = 0
 
@@ -545,8 +546,8 @@ def convert_project(
             meta = read_session_meta(jsonl_file)
             short_id = _short_id(meta["session_id"] or jsonl_file.stem)
 
-            if not force and output_dir.exists():
-                existing = _find_existing_output(output_dir, short_id)
+            if not force:
+                existing = outputs.get(short_id)
                 if existing and existing.stat().st_mtime >= jsonl_file.stat().st_mtime and _has_current_schema(existing):
                     skipped += 1
                     continue
@@ -566,6 +567,7 @@ def convert_project(
             date = get_session_date(session_data["metadata"]["start_time"])
             output_file = output_dir / f"{date}_{short_id}.md"
             output_file.write_text(md_content, encoding="utf-8")
+            outputs[short_id] = output_file
             converted += 1
         except Exception as e:
             print(f"  [ERROR] {jsonl_file.name}: {e}")

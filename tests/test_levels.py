@@ -3,12 +3,14 @@
 import contextlib
 import io
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -141,6 +143,44 @@ class CodexConverter(unittest.TestCase):
     def test_program_runs_are_marked(self):
         for source in ("exec", {"subagent": {"thread_spawn": {}}}):
             self.assertTrue(self.convert([["요약해"]], source)["metadata"]["automated"])
+
+
+class Incremental(unittest.TestCase):
+    """바뀐 대화만 다시 변환하고, 결과 폴더는 프로젝트마다 한 번만 훑는다."""
+
+    def check(self, module, names, row, run):
+        with tempfile.TemporaryDirectory() as d:
+            src, out = Path(d) / "src" / "p", Path(d) / "out"
+            src.mkdir(parents=True)
+            files = [src / f"{n}.jsonl" for n in names]
+            for f in files:
+                f.write_text(row(f.stem, "표 만들어줘"), encoding="utf-8")
+            with mock.patch.object(module, "_existing_outputs", wraps=module._existing_outputs) as scan, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                counts = [run(src, files, out), run(src, files, out)]
+                files[1].write_text(row(files[1].stem, "합계도 넣어줘"), encoding="utf-8")
+                later = files[1].stat().st_mtime + 60
+                os.utime(files[1], (later, later))
+                counts.append(run(src, files, out))
+            made = sorted(out.rglob("*.md"))
+            self.assertEqual((counts, scan.call_count, len(made)), ([3, 0, 1], 3, 3))
+            self.assertEqual(sum("합계도 넣어줘" in m.read_text(encoding="utf-8") for m in made), 1)
+
+    def test_claude_records(self):
+        def run(src, files, out):
+            with mock.patch.object(convert_sessions, "CLAUDE_PROJECTS_DIR", src.parent):
+                return convert_sessions.convert_project("p", out, {}, "p")
+        self.check(convert_sessions, ("aaaaaaaa-1", "bbbbbbbb-2", "cccccccc-3"),
+                   lambda _, t: json.dumps(user(t, timestamp="2026-12-01T00:00:00Z")), run)
+
+    def test_codex_records(self):
+        def row(name, text):
+            return "\n".join(json.dumps(r) for r in (
+                {"type": "session_meta", "payload": {"id": name, "source": "cli"}},
+                {"type": "response_item", "timestamp": "2026-12-01T00:00:00Z", "payload": {
+                    "type": "message", "role": "user", "content": [{"type": "input_text", "text": text}]}}))
+        self.check(convert_codex_rollout, ("019b0000aaaaaaaaaaaa", "019b0000bbbbbbbbbbbb", "019b0000cccccccccccc"), row,
+                   lambda src, files, out: convert_codex_rollout.convert_project("p", files, out))
 
 
 class Level(unittest.TestCase):
