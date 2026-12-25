@@ -163,7 +163,8 @@ class Level(unittest.TestCase):
         for kinds, want in (
             (set(), 1), ({"context"}, 2), ({"specific_fix"}, 2), ({"check_handed"}, 3),
             ({"done_state"}, 2), ({"done_state", "context"}, 2), ({"done_state", "limit"}, 4),
-            ({"done_state", "boundary"}, 4), ({"trigger"}, 2), ({"trigger", "loop_review"}, 5),
+            ({"done_state", "boundary"}, 4), ({"done_state", "check_handed"}, 4),
+            ({"check_handed", "boundary", "limit"}, 3), ({"trigger"}, 2), ({"trigger", "loop_review"}, 5),
         ):
             self.assertEqual(usage_level.work_level(kinds), want, kinds)
 
@@ -174,6 +175,13 @@ class Level(unittest.TestCase):
             self.work("c", [("done_state", "열두 곳이 다 차면 끝"), ("boundary", "원본은 건드리지 마")]),
         ]})
         self.assertEqual((out["level"], out["seen_once"]["level"], out["provisional"]), (2, 4, False))
+
+    def test_end_and_check_in_one_sentence_are_both_counted(self):
+        words = "합계가 원본 엑셀과 같아질 때까지 고쳐줘"
+        path = self.record("a", ("User", words))
+        out = usage_level.compute({"works": [{"id": "a", "evidence": [
+            {"kind": k, "session": path, "quote": words} for k in ("done_state", "check_handed")]}]})
+        self.assertEqual((out["works"][0]["level"], out["dropped_evidence"]), (4, []))
 
     def test_few_works_are_provisional(self):
         two = usage_level.compute({"works": [self.work("a", []), self.work("b", [])]})
@@ -257,6 +265,9 @@ class Level(unittest.TestCase):
             self.work("a", [("done_state", "열두 곳이 다 차면 끝이야")]), self.work("b", [])]})
         self.assertEqual([w["level"] for w in out["works"]], [4, 1])
         self.assertEqual((sorted(out["standing"]), len(out["dropped_evidence"])), (["boundary", "check_handed"], 1))
+        only_check = usage_level.compute({"standing": std[1:2], "works": [
+            self.work("c", [("done_state", "열두 곳이 다 차면 끝이야")])]})
+        self.assertEqual(only_check["works"][0]["level"], 2)  # 적어 둔 확인 방법만으로는 4수준이 되지 않는다
         with self.assertRaises(ValueError):
             usage_level.compute({"works": [], "standing": [{"kind": "done_state", "quote": "x"}]})
 

@@ -64,7 +64,7 @@ def human_said(md_path: str) -> list:
 def work_level(kinds: set) -> int:
     if {"trigger", "loop_review"} <= kinds:
         return 5
-    if "done_state" in kinds and kinds & {"boundary", "limit"}:
+    if "done_state" in kinds and kinds & {"check_handed", "boundary", "limit"}:
         return 4
     if "check_handed" in kinds:
         return 3
@@ -145,6 +145,7 @@ def compute(data: dict) -> dict:
             raise ValueError(f"way 값 오류: {way!r} (가능: {', '.join(WAYS)})")
         # 미리 적어 둔 선과 한도는 끝난 모습을 직접 말한 일에서만 합쳐 본다.
         # 규칙 파일이 있다는 것만으로 수준이 오르지 않게 한다.
+        # 확인 방법은 일마다 달라서, 적어 둔 것은 합치지 않고 그 일에서 직접 말한 것만 본다.
         seen_kinds = set(kinds) & set(KINDS)
         shown = seen_kinds | ({"boundary", "limit"} & set(standing) if "done_state" in kinds else set())
         works.append({"id": w.get("id"), "title": w.get("title", ""), "level": work_level(shown),
