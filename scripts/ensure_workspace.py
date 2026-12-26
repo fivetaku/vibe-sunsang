@@ -44,7 +44,7 @@ def tracked_dirs(base: Path) -> set:
     """이미 git에 기록돼 있는 개인 폴더. git이 없거나 저장소가 아니면 빈 집합."""
     try:
         r = subprocess.run(["git", "-C", str(base), "ls-files", "-z", "--", *PRIVATE_DIRS],
-                           capture_output=True, text=True, timeout=30)
+                           capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError):
         return set()
     names = [n for n in r.stdout.split("\0") if n and not n.endswith(".gitkeep")]
@@ -193,4 +193,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdin, sys.stdout, sys.stderr):  # 윈도우의 파이프 기본 글자 방식(cp949·cp1252)은 ✓·—·이모지나 한글에서 멈춘다
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

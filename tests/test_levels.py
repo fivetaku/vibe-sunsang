@@ -359,7 +359,8 @@ class Packs(unittest.TestCase):
         self.assertNotIn("1234", text)
         for word in ("프로그램이 돌린 것", "옛 형식"):
             self.assertNotIn(word, text)
-        self.assertEqual(folder.stat().st_mode & 0o077, 0)
+        if os.name != "nt":  # 윈도우에는 이 권한 비트가 없다
+            self.assertEqual(folder.stat().st_mode & 0o077, 0)
 
     def test_mask_works_next_to_korean_and_leaves_plain_words(self):
         for secret in ("01012345678", "+82 10-1234-5678", "a.b@site.co.kr", "ghp_" + "a1" * 12, "f0" * 20, "Ab1" * 13):
